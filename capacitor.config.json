@@ -1,0 +1,13 @@
+{
+  "appId": "com.fitsync.workout",
+  "appName": "FitSync Workout",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  }
+}

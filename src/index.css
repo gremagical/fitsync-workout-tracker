@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background-color: #0b1120;
+    color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Inter, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important; /* Mencegah auto-zoom di Safari iOS saat fokus input */
+  }
+}
+
+/* Safe-area padding untuk iPhone Notch / Dynamic Island & Home Indicator di Safari iOS PWA & Android */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.main-bottom-pad {
+  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Penyesuaian container kamera html5-qrcode agar responsif di iOS & Android */
+#fitsync-qr-reader {
+  border: none !important;
+  overflow: hidden;
+  border-radius: 0.875rem;
+}
+
+#fitsync-qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 0.875rem;
+}
+
+#fitsync-qr-reader__scan_region {
+  min-height: 250px;
+}
+
+#fitsync-qr-reader__dashboard {
+  display: none !important;
+}

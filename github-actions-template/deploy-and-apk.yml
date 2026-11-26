@@ -1,0 +1,112 @@
+name: Deploy PWA (GitHub Pages) & Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "fitsync-ci-cd-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  # JOB 1: Build & Deploy PWA Offline ke GitHub Pages (HTTPS untuk Safari iOS & Web)
+  deploy-pwa:
+    name: Build & Deploy PWA to GitHub Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Production PWA for GitHub Pages
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          npm run build
+          cp dist/index.html dist/404.html
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # JOB 2: Build File .apk Android via Capacitor + Gradle secara Paralel
+  build-android-apk:
+    name: Build Capacitor Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Setup Java JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Web Assets & Sync Capacitor Android
+        run: npm run cap:sync
+
+      - name: Assemble Android Debug APK via Gradle
+        working-directory: ./android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK Output File
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk FitSync-Workout.apk
+
+      - name: Upload APK to Workflow Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FitSync-Android-APK
+          path: FitSync-Workout.apk
+          if-no-files-found: error
+
+      - name: Publish / Update APK on GitHub Releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk FitSync-Workout.apk --clobber
+          else
+            gh release create latest-apk FitSync-Workout.apk \
+              --title "FitSync Workout Android APK (Latest Build)" \
+              --notes "Unduh **FitSync-Workout.apk** langsung di HP Android untuk menginstal aplikasi Workout Tracker 100% Offline & Bebas Iklan (otomatis diperbarui dari branch main)."
+          fi

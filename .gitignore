@@ -1,0 +1,8 @@
+node_modules
+dist
+.DS_Store
+*.local
+android/app/build
+android/.gradle
+android/local.properties
+.test_result.json
