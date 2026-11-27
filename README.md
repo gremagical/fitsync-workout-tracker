@@ -1,67 +1,86 @@
-# FitSync — Offline-First Workout & PT Tracker (PWA iOS + Capacitor Android)
+# FitSync — Workout & Personal Trainer Tracker (Client & PT)
 
-Aplikasi **Workout Tracker 100% Offline & Bebas Iklan** yang dibangun menggunakan **React 18**, **Vite 5**, **Tailwind CSS**, **Dexie.js (IndexedDB)**, **html5-qrcode**, dan **Capacitor 6 Android**. Kode yang sama dapat di-install sebagai **PWA Offline di Safari iOS / Chrome** sekaligus di-build langsung menjadi file **`.apk` Android**.
+Aplikasi **Workout Tracker** yang terpisah menjadi dua aplikasi independen — **FitSync Client** dan **FitSync PT** — dengan dukungan **PWA iPhone/iOS** serta **Android APK (Capacitor 6)**. Dibangun menggunakan **React 18**, **Vite 5**, **Tailwind CSS**, **Dexie.js (IndexedDB)**, dan **html5-qrcode**.
 
-## Tautan Langsung (GitHub Pages & Unduh APK)
+## Tautan Langsung (PWA iPhone & Unduh APK Android)
 
-- **Buka & Install PWA (Safari iOS / Browser):** https://gremagical.github.io/fitsync-workout-tracker/
-- **Unduh File `.apk` Android Terbaru:** https://github.com/gremagical/fitsync-workout-tracker/releases/tag/latest-apk
-- **Status CI/CD GitHub Actions:** https://github.com/gremagical/fitsync-workout-tracker/actions
+### PWA iPhone / iPad (Safari) & Web
+- **Halaman Pilih Aplikasi:** https://gremagical.github.io/fitsync-workout-tracker/
+- **FitSync Client:** https://gremagical.github.io/fitsync-workout-tracker/client/
+- **FitSync PT:** https://gremagical.github.io/fitsync-workout-tracker/pt/
 
----
-
-## Arsitektur Teknologi
-
-- **Frontend & UI:** React 18 + Vite 5 + Tailwind CSS + Lucide Icons (100% dibundel lokal tanpa CDN eksternal).
-- **Database Lokal Offline:** **Dexie.js** (`FitSyncDexieDB` di atas IndexedDB) dengan `dexie-react-hooks` (`useLiveQuery`) dan `navigator.storage.persist()` agar aman dari penghapusan cache otomatis di iOS/Android.
-- **PWA Offline & Safari iOS:** `vite-plugin-pwa` (Workbox `generateSW`), `public/manifest.json` lengkap, `apple-mobile-web-app-capable`, `viewport-fit=cover` (mendukung *safe-area* iPhone Notch/Dynamic Island), serta ikon PNG khusus `apple-touch-icon.png` (180×180), `192×192`, `512×512`, dan `maskable`.
-- **QR Code Generator & Scanner 2-Arah:**
-  - Generator lokal memakai `qrcode` (kartu QR kontras tinggi tahan kompresi gambar WhatsApp).
-  - Scanner berbasis web memakai **`html5-qrcode`** (mendukung akses kamera belakang langsung `facingMode: "environment"` sekaligus pembacaan file gambar/screenshot dari galeri HP di Safari iOS maupun Android WebView, diperkuat *multi-scale fallback* `jsqr`).
-- **Native Android Target:** **Capacitor 6 (`@capacitor/android`)** lengkap dengan proyek Gradle di folder `android/`, plugin `@capacitor/filesystem` & `@capacitor/share`, serta konfigurasi izin kamera & galeri di `AndroidManifest.xml`.
+### Installer Android (`.apk`)
+- **Unduh `FitSync-Client.apk` & `FitSync-PT.apk`:** https://github.com/gremagical/fitsync-workout-tracker/releases/tag/latest-apk
+- **Status Build CI/CD (GitHub Actions):** https://github.com/gremagical/fitsync-workout-tracker/actions
 
 ---
 
-## Cara Menjalankan di Lokal (Development & Preview)
+## Dua Aplikasi Terpisah (Client & PT)
 
-### Opsi 1: Melalui npm (Node.js LTS)
+Keduanya memiliki nama aplikasi, manifest PWA, database lokal, dan `applicationId` Android yang terpisah sehingga dapat di-install berdampingan di perangkat yang sama:
+
+| Fitur | FitSync Client | FitSync PT |
+| :--- | :--- | :--- |
+| **Peran** | Personal Workout Tracker | Coach & Personal Trainer (Multi-Client) |
+| **Android `appId`** | `com.fitsync.client` | `com.fitsync.pt` |
+| **Output Build Web** | `dist-client/` | `dist-pt/` |
+| **Database Lokal** | `FitSyncClientDB` | `FitSyncPTDB` |
+| **Aksen Warna** | Electric Lime | Blaze Orange |
+
+---
+
+## Fitur Utama
+
+- **Tema Gym Light & Dark Mode:** Tampilan bersih bergaya aplikasi fitness native dengan tombol switch **Dark Mode** dan **Light Mode** di header maupun halaman Profil.
+- **Grafik Tren Progres & Total Kalori:**
+  - Mode **Semua Gerakan (Total Sesi)** untuk melihat total kalori terbakar (beban + kardio digabung otomatis), total volume beban, dan total repetisi per hari tanpa hitung satu per satu.
+  - Mode **Per Variasi Gerakan** untuk memantau beban terberat (`kg`), repetisi tertinggi, atau volume sesi.
+  - Dilengkapi rincian kalori **Beban vs Kardio** saat mengetuk titik pada grafik.
+- **Sinkronisasi QR Code 2-Arah:** Kirim & terima riwayat latihan antara **FitSync PT** dan **FitSync Client** via kamera atau gambar galeri.
+- **Cadangan & Pemulihan Data:** Export dan Import penuh ke format **JSON** maupun **CSV**.
+
+---
+
+## Cara Menjalankan di Lokal
+
+### Melalui npm (Node.js LTS)
 ```bash
 npm install
-npm run dev      # Menjalankan Vite dev server di http://localhost:8080
-npm run build    # Membuat production bundle PWA di folder dist/
-npm run preview  # Menjalankan preview production PWA di http://localhost:8080
+
+# Development server
+npm run dev:client   # http://localhost:8080 (FitSync Client)
+npm run dev:pt       # http://localhost:8081 (FitSync PT)
+
+# Build produksi (membuat dist-client/ dan dist-pt/)
+npm run build
+npm run build:client
+npm run build:pt
 ```
 
-### Opsi 2: Klik 2x Tanpa Terminal (Windows)
-Klik 2x file **`Jalankan_Aplikasi.bat`** untuk langsung menyajikan hasil build produksi `dist/` di `http://localhost:8080`.
+### Klik 2x di Windows
+- **`Jalankan_Client.bat`** — menjalankan **FitSync Client** di `http://localhost:8080`
+- **`Jalankan_PT.bat`** — menjalankan **FitSync PT** di `http://localhost:8081`
 
 ---
 
-## Cara Install sebagai PWA Offline di Safari iOS (iPhone / iPad)
+## Cara Install di iPhone / iPad (Safari)
 
-1. Deploy isi folder `dist/` ke hosting statis HTTPS (seperti Cloudflare Pages / Netlify / Vercel) atau akses melalui jaringan Wi-Fi lokal.
-2. Buka alamat aplikasi menggunakan **Safari** di iPhone/iPad.
-3. Ketuk tombol **Share (Bagikan)** di bilah bawah Safari, lalu pilih **"Add to Home Screen / Tambah ke Layar Utama"**.
-4. Buka ikon **FitSync** dari layar utama iPhone — Service Worker (`sw.js`) telah menyimpan seluruh aset aplikasi sehingga berjalan **100% tanpa koneksi internet (Airplane Mode)**.
+1. Buka link **FitSync Client** (`/client/`) atau **FitSync PT** (`/pt/`) di **Safari**.
+2. Ketuk ikon **Share (Bagikan)** di bilah bawah Safari.
+3. Pilih **"Add to Home Screen / Tambah ke Layar Utama"**.
 
 ---
 
-## Cara Build Menjadi File `.apk` Android (Capacitor)
+## Cara Build APK Android Secara Lokal
 
-Folder `android/` sudah dikonfigurasi penuh di dalam proyek ini (`appId: com.fitsync.workout`).
+Pastikan **JDK 17+** dan **Android SDK (`ANDROID_HOME`)** sudah terpasang, lalu gunakan salah satu cara berikut:
 
-### Cara 1: Lewat Android Studio (Direkomendasikan)
-1. Jalankan sinkronisasi build web terbaru ke Android:
-   ```bash
-   npm run cap:sync
-   ```
-2. Buka proyek `android/` di **Android Studio** (atau jalankan `npm run android:open`).
-3. Di menu atas Android Studio, pilih **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-4. File `.apk` siap dipasang dari `android/app/build/outputs/apk/debug/app-debug.apk`.
+### Klik 2x di Windows
+- **`Build_APK_Client.bat`** → menghasilkan `apk-output/FitSync-Client.apk`
+- **`Build_APK_PT.bat`** → menghasilkan `apk-output/FitSync-PT.apk`
 
-### Cara 2: Lewat Command Line / Script Otomatis
-Pastikan **JDK 17+** dan **Android SDK (`ANDROID_HOME`)** sudah terpasang, lalu jalankan salah satu:
+### Melalui Command Line
 ```bash
-npm run android:apk:debug
+npm run android:apk:client
+npm run android:apk:pt
 ```
-atau klik 2x file **`Build_APK_Android.bat`**.
