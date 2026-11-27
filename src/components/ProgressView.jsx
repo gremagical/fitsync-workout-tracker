@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Flame, TrendingUp } from 'lucide-react';
+import { Activity, BarChart3, Flame, TrendingUp } from 'lucide-react';
+import { IS_COACH_APP } from '../config/appFlavor';
 import { todayLocalISO } from './WorkoutView';
+
+const ALL_EXERCISES_KEY = '__ALL__';
 
 function formatShortDate(iso) {
   if (!iso || iso.length < 10) return iso || '';
@@ -9,21 +12,27 @@ function formatShortDate(iso) {
   return `${Number(d)} ${months[Number(m) - 1] || m}`;
 }
 
+function formatCompactNumber(val) {
+  const n = Number(val) || 0;
+  if (n >= 10000) return `${(n / 1000).toFixed(1)}k`;
+  return n.toLocaleString('id-ID');
+}
+
 /**
- * Grafik Tren Progres SVG Offline (Mulus di layar Retina iOS Safari & Android)
+ * Grafik Tren Progres SVG — tajam & terbaca jelas di Light maupun Dark Mode
  */
-function TrendLineSVG({ points, unit }) {
+function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
   if (!points || points.length === 0) {
     return (
-      <div className="h-48 rounded-xl bg-slate-950/70 border border-slate-800/80 flex items-center justify-center text-xs text-slate-500 px-4 text-center">
-        Belum ada catatan gerakan ini pada periode terpilih.
+      <div className="h-52 rounded-2xl bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-xs font-medium text-zinc-500 px-4 text-center">
+        Belum ada data latihan pada periode ini.
       </div>
     );
   }
 
   const width = 560;
-  const height = 210;
-  const pad = { top: 28, right: 24, bottom: 34, left: 44 };
+  const height = 228;
+  const pad = { top: 34, right: 28, bottom: 36, left: 48 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -31,10 +40,10 @@ function TrendLineSVG({ points, unit }) {
   let minVal = Math.min(...vals);
   let maxVal = Math.max(...vals);
   if (minVal === maxVal) {
-    minVal = Math.max(0, minVal - 5);
-    maxVal = maxVal + 5;
+    minVal = Math.max(0, Math.floor(minVal * 0.7));
+    maxVal = Math.ceil(maxVal * 1.25) || 10;
   } else {
-    const margin = (maxVal - minVal) * 0.15;
+    const margin = (maxVal - minVal) * 0.18;
     minVal = Math.max(0, Math.floor(minVal - margin));
     maxVal = Math.ceil(maxVal + margin);
   }
@@ -43,7 +52,7 @@ function TrendLineSVG({ points, unit }) {
     const x =
       points.length === 1 ? pad.left + plotW / 2 : pad.left + (idx / (points.length - 1)) * plotW;
     const y = pad.top + plotH - ((pt.value - minVal) / (maxVal - minVal || 1)) * plotH;
-    return { ...pt, x, y };
+    return { ...pt, x, y, idx };
   });
 
   const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x} ${c.y}`).join(' ');
@@ -55,59 +64,109 @@ function TrendLineSVG({ points, unit }) {
       : '';
 
   const labelStep = Math.max(1, Math.ceil(coords.length / 6));
+  const gradId = `trendGrad_${accentHex.replace('#', '')}`;
 
   return (
-    <div className="w-full overflow-hidden rounded-xl bg-slate-950/80 border border-slate-800 p-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto">
+    <div className="w-full overflow-hidden rounded-2xl bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 p-2.5">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto select-none">
         <defs>
-          <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={accentHex} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={accentHex} stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
         {[0, 0.33, 0.66, 1].map((r, i) => {
           const y = pad.top + plotH - r * plotH;
-          const v = Math.round((minVal + r * (maxVal - minVal)) * 10) / 10;
+          const v = Math.round(minVal + r * (maxVal - minVal));
           return (
             <g key={i}>
-              <line x1={pad.left} y1={y} x2={width - pad.right} y2={y} stroke="#1e293b" strokeWidth="1" />
-              <text x={pad.left - 7} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="11">
-                {v}
+              <line
+                x1={pad.left}
+                y1={y}
+                x2={width - pad.right}
+                y2={y}
+                className="stroke-zinc-200 dark:stroke-zinc-800"
+                strokeWidth="1"
+                strokeDasharray={i === 0 ? undefined : '4 4'}
+              />
+              <text
+                x={pad.left - 8}
+                y={y + 4}
+                textAnchor="end"
+                className="fill-zinc-500 dark:fill-zinc-400"
+                fontSize="11"
+                fontWeight="600"
+              >
+                {formatCompactNumber(v)}
               </text>
             </g>
           );
         })}
 
-        {areaPath && <path d={areaPath} fill="url(#trendGrad)" />}
+        {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
         {coords.length > 1 && (
-          <path d={linePath} fill="none" stroke="#10b981" strokeWidth="2.8" strokeLinecap="round" />
+          <path
+            d={linePath}
+            fill="none"
+            stroke={accentHex}
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         )}
 
-        {coords.map((c, idx) => {
-          const showLbl = idx % labelStep === 0 || idx === coords.length - 1;
+        {coords.map((c) => {
+          const isSelected = selectedIdx === c.idx;
+          const showLbl = isSelected || c.idx % labelStep === 0 || c.idx === coords.length - 1;
           return (
-            <g key={idx}>
-              <circle cx={c.x} cy={c.y} r="4.5" fill="#0b1120" stroke="#10b981" strokeWidth="2.5" />
+            <g
+              key={c.idx}
+              onClick={() => onSelectIdx?.(c.idx)}
+              className="cursor-pointer"
+            >
+              {/* Invisible hit target for easier mobile tapping */}
+              <circle cx={c.x} cy={c.y} r="16" fill="transparent" />
+
+              {isSelected && (
+                <circle
+                  cx={c.x}
+                  cy={c.y}
+                  r="9"
+                  fill={accentHex}
+                  fillOpacity="0.2"
+                />
+              )}
+
+              <circle
+                cx={c.x}
+                cy={c.y}
+                r={isSelected ? '5.5' : '4.5'}
+                className="fill-white dark:fill-obsidian-950"
+                stroke={accentHex}
+                strokeWidth="2.8"
+              />
+
               {showLbl && (
                 <>
                   <text
                     x={c.x}
-                    y={c.y - 9}
+                    y={c.y - 12}
                     textAnchor="middle"
-                    fill="#ecfdf5"
-                    fontSize="11"
-                    fontWeight="bold"
+                    className="fill-zinc-900 dark:fill-zinc-100"
+                    fontSize="11.5"
+                    fontWeight="800"
                   >
-                    {c.value}
+                    {formatCompactNumber(c.value)}
                     {unit}
                   </text>
                   <text
                     x={c.x}
-                    y={pad.top + plotH + 18}
+                    y={pad.top + plotH + 20}
                     textAnchor="middle"
-                    fill="#94a3b8"
-                    fontSize="10.5"
+                    className="fill-zinc-500 dark:fill-zinc-400"
+                    fontSize="11"
+                    fontWeight="600"
                   >
                     {formatShortDate(c.date)}
                   </text>
@@ -124,8 +183,12 @@ function TrendLineSVG({ points, unit }) {
 export default function ProgressView({ activeProfile, sessions, exercises }) {
   const [period, setPeriod] = useState('weekly'); // 'weekly' | 'monthly' | 'all'
   const [anchorDate, setAnchorDate] = useState(todayLocalISO);
-  const [selectedExercise, setSelectedExercise] = useState('');
-  const [metric, setMetric] = useState('maxWeight'); // 'maxWeight' | 'maxReps' | 'volume'
+  const [selectedExercise, setSelectedExercise] = useState(ALL_EXERCISES_KEY);
+  const [metric, setMetric] = useState('calories'); // All: 'calories'|'volume'|'reps' ; Single: 'maxWeight'|'maxReps'|'volume'
+  const [selectedPointIdx, setSelectedPointIdx] = useState(null);
+
+  const isCoach = IS_COACH_APP;
+  const accentHex = isCoach ? '#f97316' : '#84cc16';
 
   const periodSessions = useMemo(() => {
     const all = [...(sessions || [])].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
@@ -145,10 +208,11 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
     let izin = 0;
     let libur = 0;
     let totalCalories = 0;
+    let totalWeightCalories = 0;
+    let totalCardioCalories = 0;
     let totalVolume = 0;
 
     const freqMap = new Map();
-    const caloriesByDate = new Map();
     const usedExercises = new Set();
 
     periodSessions.forEach((s) => {
@@ -158,9 +222,9 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
 
       if (s.attendance !== 'hadir') return;
 
-      const kcal = Number(s.totalCalories) || 0;
-      totalCalories += kcal;
-      caloriesByDate.set(s.date, (caloriesByDate.get(s.date) || 0) + kcal);
+      totalCalories += Number(s.totalCalories) || 0;
+      totalWeightCalories += Number(s.weightCalories) || 0;
+      totalCardioCalories += Number(s.cardioCalories) || 0;
 
       const inThisSession = new Set();
       (s.weights || []).forEach((w) => {
@@ -187,35 +251,81 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count);
 
-    const dailyCalories = Array.from(caloriesByDate.entries()).map(([date, calories]) => ({
-      date,
-      calories
-    }));
-
     return {
       hadir,
       izin,
       libur,
-      totalCalories,
+      totalCalories: Math.round(totalCalories),
+      totalWeightCalories: Math.round(totalWeightCalories),
+      totalCardioCalories: Math.round(totalCardioCalories),
       totalVolume: Math.round(totalVolume),
       exerciseOptions,
-      freqList,
-      dailyCalories
+      freqList
     };
   }, [periodSessions, exercises]);
 
-  const activeExName =
-    selectedExercise && stats.exerciseOptions.includes(selectedExercise)
-      ? selectedExercise
-      : stats.exerciseOptions[0] || '';
+  const isAllMode = selectedExercise === ALL_EXERCISES_KEY;
+
+  const handleExerciseChange = (val) => {
+    setSelectedExercise(val);
+    setSelectedPointIdx(null);
+    if (val === ALL_EXERCISES_KEY) {
+      if (!['calories', 'volume', 'reps'].includes(metric)) setMetric('calories');
+    } else {
+      if (!['maxWeight', 'maxReps', 'volume'].includes(metric)) setMetric('maxWeight');
+    }
+  };
 
   const trendPoints = useMemo(() => {
-    if (!activeExName) return [];
     const pts = [];
+    if (isAllMode) {
+      // Gabungkan per tanggal agar total harian / sesi langsung terlihat
+      const byDate = new Map();
+      periodSessions.forEach((s) => {
+        if (s.attendance !== 'hadir') return;
+        const cur = byDate.get(s.date) || {
+          date: s.date,
+          calories: 0,
+          weightCalories: 0,
+          cardioCalories: 0,
+          volume: 0,
+          reps: 0,
+          exerciseCount: 0
+        };
+        cur.calories += Number(s.totalCalories) || 0;
+        cur.weightCalories += Number(s.weightCalories) || 0;
+        cur.cardioCalories += Number(s.cardioCalories) || 0;
+        (s.weights || []).forEach((w) => {
+          cur.exerciseCount += 1;
+          (w.sets || []).forEach((st) => {
+            const r = Number(st.reps) || 0;
+            const kg = Number(st.weightKg) || 0;
+            cur.reps += r;
+            cur.volume += r * kg;
+          });
+        });
+        byDate.set(s.date, cur);
+      });
+
+      Array.from(byDate.values()).forEach((d) => {
+        const val =
+          metric === 'calories'
+            ? Math.round(d.calories)
+            : metric === 'reps'
+            ? Math.round(d.reps)
+            : Math.round(d.volume);
+        pts.push({
+          ...d,
+          value: val
+        });
+      });
+      return pts;
+    }
+
     periodSessions.forEach((s) => {
       if (s.attendance !== 'hadir') return;
       const matches = (s.weights || []).filter(
-        (w) => (w.exerciseName || '').toLowerCase() === activeExName.toLowerCase()
+        (w) => (w.exerciseName || '').toLowerCase() === selectedExercise.toLowerCase()
       );
       if (matches.length === 0) return;
 
@@ -238,36 +348,80 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
       });
     });
     return pts;
-  }, [periodSessions, activeExName, metric]);
+  }, [periodSessions, isAllMode, selectedExercise, metric]);
+
+  const activePoint =
+    selectedPointIdx !== null && trendPoints[selectedPointIdx]
+      ? trendPoints[selectedPointIdx]
+      : trendPoints[trendPoints.length - 1] || null;
+
+  const chartUnit = isAllMode
+    ? metric === 'calories'
+      ? ' kkal'
+      : metric === 'reps'
+      ? ' rep'
+      : ' kg'
+    : metric === 'maxReps'
+    ? 'x'
+    : 'kg';
+
+  const trendSummary = useMemo(() => {
+    if (trendPoints.length === 0) return { sum: 0, avg: 0, peak: 0 };
+    const sum = trendPoints.reduce((acc, p) => acc + p.value, 0);
+    const peak = Math.max(...trendPoints.map((p) => p.value));
+    const avg = Math.round(sum / trendPoints.length);
+    return { sum: Math.round(sum), avg, peak };
+  }, [trendPoints]);
 
   const maxFreq = Math.max(...stats.freqList.map((f) => f.count), 1);
-  const maxDayKcal = Math.max(...stats.dailyCalories.map((d) => d.calories), 100);
 
   return (
     <div className="space-y-4">
-      {/* FILTER PERIODE MINGGUAN / BULANAN */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-        <div>
-          <h2 className="text-base font-bold text-white">Rekap &amp; Grafik Progress</h2>
-          <p className="text-xs text-slate-400">
-            Profil aktif: <span className="text-slate-200 font-semibold">{activeProfile?.name}</span>
-          </p>
+      {/* HEADER & FILTER PERIODE */}
+      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white tracking-tight">
+              Progres &amp; Kalori
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              {activeProfile?.name}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] font-bold">
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+              Hadir {stats.hadir}
+            </span>
+            {stats.izin > 0 && (
+              <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                Izin {stats.izin}
+              </span>
+            )}
+            {stats.libur > 0 && (
+              <span className="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-400">
+                Libur {stats.libur}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <div className="grid grid-cols-3 gap-1 bg-zinc-100 dark:bg-obsidian-950 p-1 rounded-xl">
           {[
-            { id: 'weekly', label: 'Mingguan (7 Hr)' },
-            { id: 'monthly', label: 'Bulanan (30 Hr)' },
-            { id: 'all', label: 'Semua Waktu' }
+            { id: 'weekly', label: '7 Hari' },
+            { id: 'monthly', label: '30 Hari' },
+            { id: 'all', label: 'Semua' }
           ].map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => setPeriod(t.id)}
+              onClick={() => {
+                setPeriod(t.id);
+                setSelectedPointIdx(null);
+              }}
               className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
                 period === t.id
-                  ? 'bg-slate-800 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-white dark:bg-obsidian-800 text-zinc-900 dark:text-white shadow-sm'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
               {t.label}
@@ -275,73 +429,83 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1">
-              Tanggal Acuan Akhir
-            </label>
+        {period !== 'all' && (
+          <div className="flex items-center justify-between gap-3 pt-0.5">
+            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              Sampai Tanggal
+            </span>
             <input
               type="date"
               value={anchorDate}
               onChange={(e) => setAnchorDate(e.target.value)}
-              disabled={period === 'all'}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 outline-none disabled:opacity-50"
+              className="bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-900 dark:text-zinc-100 outline-none"
             />
           </div>
-          <div className="flex items-center gap-2 flex-wrap pb-1">
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              Hadir: {stats.hadir}
-            </span>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-              Izin: {stats.izin}
-            </span>
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
-              Libur: {stats.libur}
-            </span>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* KPI RINGKASAN */}
+      {/* KPI RINGKASAN — TOTAL KESELURUHAN */}
       <div className="grid grid-cols-3 gap-2.5">
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
-          <div className="text-[11px] text-slate-400">Sesi Hadir</div>
-          <div className="text-xl font-extrabold text-emerald-400 mt-0.5">{stats.hadir}x</div>
-        </div>
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
-          <div className="text-[11px] text-slate-400">Estimasi Kalori</div>
-          <div className="text-xl font-extrabold text-amber-400 mt-0.5">
-            {stats.totalCalories.toLocaleString('id-ID')} <span className="text-xs">kkal</span>
+        <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+            <Flame className="w-3.5 h-3.5 text-orange-500" />
+            Total Kalori
           </div>
-        </div>
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
-          <div className="text-[11px] text-slate-400">Volume Beban</div>
-          <div className="text-xl font-extrabold text-sky-400 mt-0.5">
-            {stats.totalVolume.toLocaleString('id-ID')} <span className="text-xs">kg</span>
+          <div className="text-xl sm:text-2xl font-black tabular-nums text-zinc-900 dark:text-white mt-1 leading-none">
+            {stats.totalCalories.toLocaleString('id-ID')}
           </div>
+          <div className="text-[10px] font-semibold text-zinc-400 mt-1">kkal terbakar</div>
+        </div>
+
+        <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+            <Activity className="w-3.5 h-3.5 text-sky-500" />
+            Total Volume
+          </div>
+          <div className="text-xl sm:text-2xl font-black tabular-nums text-zinc-900 dark:text-white mt-1 leading-none">
+            {formatCompactNumber(stats.totalVolume)}
+          </div>
+          <div className="text-[10px] font-semibold text-zinc-400 mt-1">kg terangkat</div>
+        </div>
+
+        <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+            <TrendingUp className="w-3.5 h-3.5 text-lime-500" />
+            Kehadiran
+          </div>
+          <div className="text-xl sm:text-2xl font-black tabular-nums text-zinc-900 dark:text-white mt-1 leading-none">
+            {stats.hadir}x
+          </div>
+          <div className="text-[10px] font-semibold text-zinc-400 mt-1">sesi selesai</div>
         </div>
       </div>
 
-      {/* GRAFIK TREN KENAIKAN BEBAN ATAU REPETISI */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-emerald-400" />
+      {/* GRAFIK TREN PROGRES (SEMUA GERAKAN + PER VARIASI) */}
+      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-white">Grafik Tren Progres Gerakan</h3>
-            <p className="text-xs text-slate-400">Kenaikan beban maksimum, repetisi, atau volume</p>
+            <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight">
+              Grafik Tren Latihan
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              {isAllMode
+                ? 'Akumulasi seluruh gerakan & kardio per hari'
+                : `Progres khusus variasi ${selectedExercise}`}
+            </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-              Variasi Gerakan
+            <label className="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">
+              Cakupan Gerakan
             </label>
             <select
-              value={activeExName}
-              onChange={(e) => setSelectedExercise(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 outline-none"
+              value={selectedExercise}
+              onChange={(e) => handleExerciseChange(e.target.value)}
+              className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-zinc-900 dark:text-zinc-100 outline-none"
             >
+              <option value={ALL_EXERCISES_KEY}>Semua Gerakan (Total Sesi)</option>
               {stats.exerciseOptions.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -349,95 +513,130 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
               ))}
             </select>
           </div>
+
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-              Metrik Progres
+            <label className="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">
+              Metrik
             </label>
             <select
               value={metric}
-              onChange={(e) => setMetric(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 outline-none"
+              onChange={(e) => {
+                setMetric(e.target.value);
+                setSelectedPointIdx(null);
+              }}
+              className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-zinc-900 dark:text-zinc-100 outline-none"
             >
-              <option value="maxWeight">Beban Terberat (kg)</option>
-              <option value="maxReps">Repetisi Tertinggi (reps)</option>
-              <option value="volume">Total Volume Sesi (kg)</option>
+              {isAllMode ? (
+                <>
+                  <option value="calories">Total Kalori Terbakar (kkal)</option>
+                  <option value="volume">Total Volume Beban (kg)</option>
+                  <option value="reps">Total Repetisi (rep)</option>
+                </>
+              ) : (
+                <>
+                  <option value="maxWeight">Beban Terberat (kg)</option>
+                  <option value="maxReps">Repetisi Tertinggi (reps)</option>
+                  <option value="volume">Total Volume Sesi (kg)</option>
+                </>
+              )}
             </select>
           </div>
         </div>
 
-        <TrendLineSVG points={trendPoints} unit={metric === 'maxReps' ? 'x' : 'kg'} />
+        {/* Strip Ringkasan Grafik */}
+        {trendPoints.length > 0 && (
+          <div className="grid grid-cols-3 gap-2 bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-center">
+            <div>
+              <div className="text-[10px] font-semibold text-zinc-500">Total Periode</div>
+              <div className="text-xs sm:text-sm font-black tabular-nums text-zinc-900 dark:text-white">
+                {trendSummary.sum.toLocaleString('id-ID')}
+                {chartUnit}
+              </div>
+            </div>
+            <div className="border-x border-zinc-200 dark:border-zinc-800">
+              <div className="text-[10px] font-semibold text-zinc-500">Rata-rata / Hari</div>
+              <div className="text-xs sm:text-sm font-black tabular-nums text-zinc-900 dark:text-white">
+                {trendSummary.avg.toLocaleString('id-ID')}
+                {chartUnit}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold text-zinc-500">Tertinggi</div>
+              <div className="text-xs sm:text-sm font-black tabular-nums text-zinc-900 dark:text-white">
+                {trendSummary.peak.toLocaleString('id-ID')}
+                {chartUnit}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <TrendLineSVG
+          points={trendPoints}
+          unit={chartUnit}
+          accentHex={accentHex}
+          selectedIdx={selectedPointIdx ?? (trendPoints.length > 0 ? trendPoints.length - 1 : null)}
+          onSelectIdx={setSelectedPointIdx}
+        />
+
+        {/* Detail Titik Terpilih (Khusus Mode Semua Gerakan) */}
+        {isAllMode && activePoint && (
+          <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 text-xs">
+            <span className="font-bold text-zinc-700 dark:text-zinc-200">
+              Detail {formatShortDate(activePoint.date)}
+            </span>
+            <div className="flex items-center gap-3 tabular-nums text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+              <span>
+                Beban: <b className="text-zinc-900 dark:text-white">{Math.round(activePoint.weightCalories)} kkal</b>
+              </span>
+              <span>
+                Kardio: <b className="text-zinc-900 dark:text-white">{Math.round(activePoint.cardioCalories)} kkal</b>
+              </span>
+              <span>
+                Total: <b className="text-orange-600 dark:text-orange-400">{Math.round(activePoint.calories)} kkal</b>
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* TOTAL FREKUENSI LATIHAN PER GERAKAN */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+      {/* FREKUENSI LATIHAN PER GERAKAN */}
+      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-2">
-          <BarChart3 className="w-4 h-4 text-sky-400" />
+          <BarChart3 className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
           <div>
-            <h3 className="text-sm font-bold text-white">Total Frekuensi Latihan per Gerakan</h3>
-            <p className="text-xs text-slate-400">Jumlah sesi latihan untuk tiap gerakan</p>
+            <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight">
+              Frekuensi per Gerakan
+            </h3>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Jumlah sesi untuk setiap variasi gerakan
+            </p>
           </div>
         </div>
 
         {stats.freqList.length === 0 ? (
-          <p className="text-xs text-slate-500 text-center py-6 bg-slate-950/60 rounded-xl border border-slate-800/70">
-            Belum ada frekuensi latihan beban pada periode ini.
+          <p className="text-xs text-zinc-500 text-center py-6 bg-zinc-50 dark:bg-obsidian-950 rounded-xl border border-zinc-200 dark:border-zinc-800">
+            Belum ada catatan latihan beban pada periode ini.
           </p>
         ) : (
           <div className="space-y-2.5">
             {stats.freqList.map((item) => (
               <div key={item.name} className="space-y-1">
                 <div className="flex justify-between text-xs">
-                  <span className="font-semibold text-slate-200">{item.name}</span>
-                  <span className="font-bold text-sky-400">{item.count}x sesi</span>
+                  <span className="font-bold text-zinc-800 dark:text-zinc-200">{item.name}</span>
+                  <span className="font-extrabold tabular-nums text-zinc-600 dark:text-zinc-300">
+                    {item.count}x
+                  </span>
                 </div>
-                <div className="h-2.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div className="h-2 w-full bg-zinc-100 dark:bg-obsidian-950 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-sky-500 to-emerald-400 rounded-full"
+                    className={`h-full rounded-full ${
+                      isCoach ? 'bg-orange-500' : 'bg-lime-500'
+                    }`}
                     style={{ width: `${Math.max(8, (item.count / maxFreq) * 100)}%` }}
                   />
                 </div>
               </div>
             ))}
-          </div>
-        )}
-      </div>
-
-      {/* GRAFIK ESTIMASI KALORI HARIAN */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex items-center gap-2">
-          <Flame className="w-4 h-4 text-amber-400" />
-          <div>
-            <h3 className="text-sm font-bold text-white">Estimasi Kalori Terbakar per Hari</h3>
-            <p className="text-xs text-slate-400">Akumulasi latihan beban + kardio</p>
-          </div>
-        </div>
-
-        {stats.dailyCalories.length === 0 ? (
-          <p className="text-xs text-slate-500 text-center py-6 bg-slate-950/60 rounded-xl border border-slate-800/70">
-            Belum ada estimasi kalori pada periode ini.
-          </p>
-        ) : (
-          <div className="flex items-end gap-2 h-44 pt-6 pb-2 px-3 bg-slate-950/80 border border-slate-800 rounded-xl overflow-x-auto">
-            {stats.dailyCalories.map((d) => {
-              const pct = Math.max(8, Math.round((d.calories / maxDayKcal) * 100));
-              return (
-                <div
-                  key={d.date}
-                  className="flex flex-col items-center justify-end h-full min-w-[44px] flex-1"
-                >
-                  <span className="text-[10px] font-bold text-amber-300 mb-1">{d.calories}</span>
-                  <div className="w-full max-w-[28px] bg-slate-900 rounded-t-md flex items-end h-28">
-                    <div
-                      className="w-full bg-gradient-to-t from-amber-600 to-amber-400 rounded-t-md"
-                      style={{ height: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] text-slate-400 mt-1.5 whitespace-nowrap">
-                    {formatShortDate(d.date)}
-                  </span>
-                </div>
-              );
-            })}
           </div>
         )}
       </div>

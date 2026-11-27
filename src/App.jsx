@@ -4,10 +4,12 @@ import {
   BarChart3,
   Download,
   Dumbbell,
+  Flame,
+  Moon,
   Plus,
   QrCode,
   Share,
-  ShieldCheck,
+  Sun,
   Users,
   X
 } from 'lucide-react';
@@ -17,6 +19,8 @@ import {
   setActiveProfile,
   upsertProfile
 } from './db/database';
+import { APP_CONFIG, APP_ROLE, IS_COACH_APP } from './config/appFlavor';
+import { applyTheme, getInitialTheme } from './utils/theme';
 import OnboardingScreen from './components/OnboardingScreen';
 import WorkoutView from './components/WorkoutView';
 import ProgressView from './components/ProgressView';
@@ -27,6 +31,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('workout'); // 'workout' | 'progress' | 'qr' | 'profiles'
   const [toasts, setToasts] = useState([]);
   const [preselectedQRSessionId, setPreselectedQRSessionId] = useState(null);
+  const [theme, setTheme] = useState(() => getInitialTheme());
 
   // Modal Tambah/Edit Profil
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -48,6 +53,14 @@ export default function App() {
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3600);
+  };
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
   useEffect(() => {
@@ -82,7 +95,7 @@ export default function App() {
       db.sessions.toArray()
     ]);
     return {
-      meta: meta || { role: null, activeProfileUid: null },
+      meta: meta || { role: APP_ROLE, activeProfileUid: null },
       profiles,
       exercises,
       cardioTypes,
@@ -146,14 +159,18 @@ export default function App() {
   // Loading state awal pembacaan IndexedDB
   if (!appState) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
-        Memuat database lokal FitSync...
+      <div className="min-h-screen bg-zinc-100 dark:bg-obsidian-950 flex items-center justify-center text-zinc-500 dark:text-zinc-400 text-sm font-semibold">
+        Memuat {APP_CONFIG.appName}...
       </div>
     );
   }
 
-  const isOnboarded = Boolean(appState.meta?.role) && appState.profiles.length > 0;
-  const isCoach = appState.meta?.role === 'coach';
+  const isOnboarded = appState.profiles.length > 0;
+  const isCoach = IS_COACH_APP;
+
+  const navActiveClass = isCoach
+    ? 'text-orange-600 dark:text-orange-400 bg-orange-500/12'
+    : 'text-lime-700 dark:text-lime-400 bg-lime-500/12';
 
   return (
     <>
@@ -162,8 +179,12 @@ export default function App() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto px-4 py-3 rounded-xl text-xs font-semibold shadow-xl border-l-4 bg-slate-800 text-slate-100 ${
-              t.isError ? 'border-l-rose-500' : 'border-l-emerald-500'
+            className={`pointer-events-auto px-4 py-3 rounded-xl text-xs font-bold shadow-xl border-l-4 bg-white dark:bg-obsidian-800 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 ${
+              t.isError
+                ? 'border-l-rose-500'
+                : isCoach
+                ? 'border-l-orange-500'
+                : 'border-l-lime-500'
             }`}
           >
             {t.msg}
@@ -172,26 +193,33 @@ export default function App() {
       </div>
 
       {!isOnboarded ? (
-        <OnboardingScreen notify={notify} />
+        <OnboardingScreen notify={notify} theme={theme} onToggleTheme={toggleTheme} />
       ) : (
-        <div className="min-h-screen bg-slate-950 text-slate-100 main-bottom-pad">
+        <div className="min-h-screen gym-bg bg-zinc-100 dark:bg-obsidian-950 text-zinc-900 dark:text-zinc-100 main-bottom-pad transition-colors">
           {/* STICKY HEADER */}
-          <header className="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90 pt-safe">
+          <header className="sticky top-0 z-40 bg-white/90 dark:bg-obsidian-950/90 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/90 pt-safe">
             <div className="max-w-2xl mx-auto px-4 py-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <img
-                    src={`${import.meta.env.BASE_URL}icons/apple-touch-icon.png`}
-                    alt="FitSync"
-                    className="w-9 h-9 rounded-xl border border-slate-800"
-                  />
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      isCoach
+                        ? 'bg-gradient-to-br from-orange-500 to-amber-500 text-zinc-950 shadow-md shadow-orange-500/20'
+                        : 'bg-gradient-to-br from-lime-400 to-emerald-500 text-zinc-950 shadow-md shadow-lime-500/20'
+                    }`}
+                  >
+                    {isCoach ? (
+                      <Flame className="w-5 h-5 stroke-[2.5]" />
+                    ) : (
+                      <Dumbbell className="w-5 h-5 stroke-[2.5]" />
+                    )}
+                  </div>
                   <div>
-                    <div className="font-extrabold text-sm sm:text-base tracking-tight text-white leading-tight">
-                      FitSync Tracker
+                    <div className="font-black uppercase text-sm sm:text-base tracking-tight text-zinc-900 dark:text-white leading-tight">
+                      {APP_CONFIG.appName}
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400">
-                      <ShieldCheck className="w-3 h-3" />
-                      100% Offline • Tanpa Iklan
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      {APP_CONFIG.tagline}
                     </span>
                   </div>
                 </div>
@@ -201,36 +229,42 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleInstallPWA}
-                      className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950"
+                      className={`inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-lg text-zinc-950 ${
+                        isCoach ? 'bg-orange-500 hover:bg-orange-400' : 'bg-lime-400 hover:bg-lime-300'
+                      }`}
                     >
                       <Download className="w-3.5 h-3.5" />
                       Install
                     </button>
                   )}
-                  <span
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
-                      isCoach
-                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
-                        : 'bg-sky-500/15 text-sky-300 border-sky-500/35'
-                    }`}
+
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    aria-label="Ganti Tema Light/Dark"
+                    className="p-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-obsidian-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 transition"
                   >
-                    {isCoach ? 'Coach / PT' : 'Client'}
-                  </span>
+                    {theme === 'dark' ? (
+                      <Sun className="w-4 h-4 text-amber-400" />
+                    ) : (
+                      <Moon className="w-4 h-4 text-zinc-700" />
+                    )}
+                  </button>
                 </div>
               </div>
 
               {/* BANNER PETUNJUK INSTALL SAFARI iOS */}
               {showIosInstallHint && (
-                <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-sky-200">
+                <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-sky-700 dark:text-sky-200">
                   <span className="flex items-center gap-1.5">
-                    <Share className="w-3.5 h-3.5 shrink-0 text-sky-400" />
-                    Install PWA Offline di iPhone: tap <b>Share</b> lalu{' '}
+                    <Share className="w-3.5 h-3.5 shrink-0 text-sky-500 dark:text-sky-400" />
+                    Install {APP_CONFIG.appName} di iPhone: tap <b>Share</b> lalu{' '}
                     <b>Add to Home Screen</b>.
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowIosInstallHint(false)}
-                    className="text-slate-400 hover:text-white p-0.5"
+                    className="text-zinc-400 hover:text-zinc-900 dark:hover:text-white p-0.5"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -238,9 +272,15 @@ export default function App() {
               )}
 
               {/* PEMILIH PROFIL AKTIF & METRIK FISIK */}
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-2 flex items-center justify-between gap-2 flex-wrap">
+              <div className="bg-zinc-50 dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-1 min-w-[180px]">
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-emerald-500 to-sky-500 text-slate-950 font-extrabold text-xs flex items-center justify-center shrink-0">
+                  <div
+                    className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 text-zinc-950 ${
+                      isCoach
+                        ? 'bg-gradient-to-br from-orange-400 to-amber-500'
+                        : 'bg-gradient-to-br from-lime-400 to-emerald-500'
+                    }`}
+                  >
                     {(activeProfile?.name?.[0] || 'U').toUpperCase()}
                   </div>
                   <select
@@ -248,7 +288,7 @@ export default function App() {
                     value={activeProfile?.uid || ''}
                     disabled={!isCoach && appState.profiles.length <= 1}
                     onChange={(e) => setActiveProfile(e.target.value)}
-                    className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-bold text-white flex-1 max-w-[210px] outline-none disabled:opacity-90"
+                    className="bg-white dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2.5 py-1 text-xs font-bold text-zinc-900 dark:text-white flex-1 max-w-[210px] outline-none disabled:opacity-90"
                   >
                     {appState.profiles.map((p) => (
                       <option key={p.uid} value={p.uid}>
@@ -260,7 +300,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => openProfileModal(null)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 shrink-0"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 text-orange-600 dark:text-orange-400 border border-orange-500/30 shrink-0 transition"
                     >
                       <Plus className="w-3 h-3" />
                       Client
@@ -269,14 +309,14 @@ export default function App() {
                 </div>
 
                 {activeProfile && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
-                    <span className="bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-md">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums text-zinc-600 dark:text-zinc-300">
+                    <span className="bg-white dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 rounded-md">
                       {activeProfile.heightCm}cm
                     </span>
-                    <span className="bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-md">
+                    <span className="bg-white dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 rounded-md">
                       {activeProfile.weightKg}kg
                     </span>
-                    <span className="bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-md">
+                    <span className="bg-white dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 rounded-md">
                       {activeProfile.age}th
                     </span>
                   </div>
@@ -311,7 +351,7 @@ export default function App() {
 
             {activeTab === 'qr' && (
               <QRSyncView
-                appRole={appState.meta?.role}
+                appRole={APP_ROLE}
                 activeProfile={activeProfile}
                 sessions={activeProfileSessions}
                 preselectedSessionId={preselectedQRSessionId}
@@ -322,24 +362,26 @@ export default function App() {
 
             {activeTab === 'profiles' && (
               <ProfilesBackupView
-                appRole={appState.meta?.role}
+                appRole={APP_ROLE}
                 profiles={appState.profiles}
                 activeProfile={activeProfile}
                 allSessions={appState.allSessions}
                 onOpenProfileModal={openProfileModal}
                 notify={notify}
+                theme={theme}
+                onSetTheme={setTheme}
               />
             )}
           </main>
 
           {/* BOTTOM NAVIGATION BAR (DENGAN SAFE AREA iOS) */}
-          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-safe pt-1.5 px-2">
+          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-obsidian-950/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 pb-safe pt-1.5 px-2">
             <div className="max-w-2xl mx-auto grid grid-cols-4 gap-1">
               {[
                 { id: 'workout', label: 'Latihan', Icon: Dumbbell },
                 { id: 'progress', label: 'Grafik', Icon: BarChart3 },
                 { id: 'qr', label: 'QR Sync', Icon: QrCode },
-                { id: 'profiles', label: 'Profil & Data', Icon: Users }
+                { id: 'profiles', label: isCoach ? 'Clients' : 'Profil', Icon: Users }
               ].map(({ id, label, Icon }) => {
                 const active = activeTab === id;
                 return (
@@ -347,10 +389,10 @@ export default function App() {
                     key={id}
                     type="button"
                     onClick={() => setActiveTab(id)}
-                    className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-bold transition ${
+                    className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-extrabold transition ${
                       active
-                        ? 'text-emerald-400 bg-emerald-500/10'
-                        : 'text-slate-400 hover:text-slate-200'
+                        ? navActiveClass
+                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                     }`}
                   >
                     <Icon className="w-5 h-5" />
@@ -363,16 +405,16 @@ export default function App() {
 
           {/* MODAL TAMBAH / EDIT PROFIL */}
           {profileModalOpen && (
-            <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-              <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-md bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-2xl">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-bold text-white text-base">
-                    {profForm.uid ? 'Edit Profil' : 'Tambah Profil Baru'}
+                  <h3 className="font-extrabold text-zinc-900 dark:text-white text-base uppercase tracking-tight">
+                    {profForm.uid ? 'Edit Profil' : isCoach ? 'Tambah Client Baru' : 'Tambah Profil Baru'}
                   </h3>
                   <button
                     type="button"
                     onClick={() => setProfileModalOpen(false)}
-                    className="p-1.5 rounded-lg bg-slate-800 text-slate-300"
+                    className="p-1.5 rounded-lg bg-zinc-100 dark:bg-obsidian-800 text-zinc-600 dark:text-zinc-300"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -380,7 +422,7 @@ export default function App() {
 
                 <form onSubmit={handleSaveProfileModal} className="space-y-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">
+                    <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1">
                       Nama Lengkap
                     </label>
                     <input
@@ -388,13 +430,13 @@ export default function App() {
                       required
                       value={profForm.name}
                       onChange={(e) => setProfForm((f) => ({ ...f, name: e.target.value }))}
-                      placeholder="Nama Client / Pengguna"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100 outline-none"
+                      placeholder={isCoach ? 'Nama Client' : 'Nama Pengguna'}
+                      className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2.5 text-zinc-900 dark:text-zinc-100 outline-none"
                     />
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-400 mb-1">
+                      <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1">
                         Tinggi (cm)
                       </label>
                       <input
@@ -405,11 +447,11 @@ export default function App() {
                         required
                         value={profForm.heightCm}
                         onChange={(e) => setProfForm((f) => ({ ...f, heightCm: e.target.value }))}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 outline-none"
+                        className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-bold tabular-nums outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-400 mb-1">
+                      <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1">
                         Berat (kg)
                       </label>
                       <input
@@ -420,11 +462,11 @@ export default function App() {
                         required
                         value={profForm.weightKg}
                         onChange={(e) => setProfForm((f) => ({ ...f, weightKg: e.target.value }))}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 outline-none"
+                        className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-bold tabular-nums outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-400 mb-1">
+                      <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1">
                         Umur (thn)
                       </label>
                       <input
@@ -434,13 +476,17 @@ export default function App() {
                         required
                         value={profForm.age}
                         onChange={(e) => setProfForm((f) => ({ ...f, age: e.target.value }))}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 outline-none"
+                        className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-bold tabular-nums outline-none"
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-xl font-bold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 mt-2"
+                    className={`w-full py-2.5 rounded-xl font-black uppercase tracking-wide text-xs text-zinc-950 mt-2 ${
+                      isCoach
+                        ? 'bg-orange-500 hover:bg-orange-400'
+                        : 'bg-lime-400 hover:bg-lime-300'
+                    }`}
                   >
                     Simpan Profil
                   </button>

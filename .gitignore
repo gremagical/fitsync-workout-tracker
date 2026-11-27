@@ -1,5 +1,9 @@
 node_modules
 dist
+dist-client
+dist-pt
+pages-dist
+apk-output
 .DS_Store
 *.local
 android/app/build

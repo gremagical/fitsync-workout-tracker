@@ -4,14 +4,16 @@
 
 @layer base {
   :root {
+    color-scheme: light;
+  }
+
+  .dark {
     color-scheme: dark;
   }
 
   html,
   body {
-    background-color: #0b1120;
-    color: #f1f5f9;
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Inter, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
   }
@@ -21,6 +23,15 @@
   textarea {
     font-size: 16px !important; /* Mencegah auto-zoom di Safari iOS saat fokus input */
   }
+}
+
+/* Clean matte surface without noisy dot patterns */
+.gym-bg {
+  background-image: none;
+}
+
+.dark .gym-bg {
+  background-image: none;
 }
 
 /* Safe-area padding untuk iPhone Notch / Dynamic Island & Home Indicator di Safari iOS PWA & Android */
@@ -56,4 +67,68 @@
 
 #fitsync-qr-reader__dashboard {
   display: none !important;
+}
+
+/* Light-mode automatic surface adaptation for legacy slate-* utility classes inside child views */
+html:not(.dark) .bg-slate-950 {
+  background-color: #f4f4f5 !important;
+}
+html:not(.dark) .bg-slate-950\/90,
+html:not(.dark) .bg-slate-950\/80,
+html:not(.dark) .bg-slate-950\/70 {
+  background-color: rgba(244, 244, 245, 0.92) !important;
+}
+html:not(.dark) .bg-slate-900 {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+}
+html:not(.dark) .bg-slate-900\/80,
+html:not(.dark) .bg-slate-900\/70 {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+}
+html:not(.dark) .bg-slate-800 {
+  background-color: #e4e4e7 !important;
+}
+html:not(.dark) .bg-slate-800\/80,
+html:not(.dark) .bg-slate-800\/70,
+html:not(.dark) .bg-slate-800\/60 {
+  background-color: rgba(228, 228, 231, 0.75) !important;
+}
+html:not(.dark) .hover\:bg-slate-700:hover,
+html:not(.dark) .hover\:bg-slate-800:hover {
+  background-color: #d4d4d8 !important;
+}
+html:not(.dark) .border-slate-800,
+html:not(.dark) .border-slate-800\/90,
+html:not(.dark) .border-slate-700 {
+  border-color: #e4e4e7 !important;
+}
+html:not(.dark) .text-white {
+  color: #09090b !important;
+}
+html:not(.dark) .text-slate-100,
+html:not(.dark) .text-slate-200 {
+  color: #18181b !important;
+}
+html:not(.dark) .text-slate-300 {
+  color: #3f3f46 !important;
+}
+html:not(.dark) .text-slate-400 {
+  color: #71717a !important;
+}
+html:not(.dark) .text-emerald-300,
+html:not(.dark) .text-emerald-400 {
+  color: #15803d !important;
+}
+html:not(.dark) .text-amber-300,
+html:not(.dark) .text-amber-400 {
+  color: #c2410c !important;
+}
+html:not(.dark) .text-sky-300,
+html:not(.dark) .text-sky-400 {
+  color: #0369a1 !important;
+}
+html:not(.dark) .text-rose-300,
+html:not(.dark) .text-rose-400 {
+  color: #be123c !important;
 }

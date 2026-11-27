@@ -1,7 +1,8 @@
 import Dexie from 'dexie';
 import { calculateSessionCalories } from '../utils/calories';
+import { APP_CONFIG, APP_ROLE } from '../config/appFlavor';
 
-export const db = new Dexie('FitSyncDexieDB');
+export const db = new Dexie(APP_CONFIG.dbName);
 
 db.version(1).stores({
   settings: 'key',

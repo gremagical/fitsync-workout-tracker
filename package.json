@@ -6,12 +6,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 8080",
-    "build": "vite build",
-    "preview": "vite preview --port 8080",
-    "cap:sync": "vite build && cap sync android",
-    "cap:copy": "vite build && cap copy android",
+    "dev:client": "node -e \"process.env.VITE_APP_ROLE='client'; require('child_process').execSync('npx vite --port 8080', {stdio:'inherit'})\"",
+    "dev:pt": "node -e \"process.env.VITE_APP_ROLE='coach'; require('child_process').execSync('npx vite --port 8081', {stdio:'inherit'})\"",
+    "build": "node scripts/build-flavor.mjs client && node scripts/build-flavor.mjs pt",
+    "build:client": "node scripts/build-flavor.mjs client",
+    "build:pt": "node scripts/build-flavor.mjs pt",
+    "preview:client": "vite preview --outDir dist-client --port 8080",
+    "preview:pt": "vite preview --outDir dist-pt --port 8081",
+    "android:sync:client": "node scripts/build-flavor.mjs client --android-sync",
+    "android:sync:pt": "node scripts/build-flavor.mjs pt --android-sync",
     "android:open": "cap open android",
-    "android:apk:debug": "vite build && cap sync android && cd android && gradlew.bat assembleDebug"
+    "android:apk:client": "node scripts/build-flavor.mjs client --android-sync && cd android && gradlew.bat assembleDebug",
+    "android:apk:pt": "node scripts/build-flavor.mjs pt --android-sync && cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",

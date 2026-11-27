@@ -1,4 +1,4 @@
-name: Deploy PWA (GitHub Pages) & Build Android APK
+name: Deploy PWA (GitHub Pages) & Build Android APKs
 
 on:
   push:
@@ -16,9 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # JOB 1: Build & Deploy PWA Offline ke GitHub Pages (HTTPS untuk Safari iOS & Web)
+  # JOB 1: Build & Deploy PWA Client & PT ke GitHub Pages (HTTPS untuk Safari iOS & Web)
   deploy-pwa:
-    name: Build & Deploy PWA to GitHub Pages
+    name: Build & Deploy Client + PT PWA to GitHub Pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -36,12 +36,53 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Build Production PWA for GitHub Pages
-        env:
-          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+      - name: Build Client & PT PWAs for GitHub Pages
         run: |
-          npm run build
-          cp dist/index.html dist/404.html
+          mkdir -p pages-dist
+          VITE_APP_ROLE=client VITE_BASE_PATH="/${{ github.event.repository.name }}/client/" VITE_OUT_DIR=pages-dist/client npx vite build
+          cp pages-dist/client/index.html pages-dist/client/404.html
+
+          VITE_APP_ROLE=coach VITE_BASE_PATH="/${{ github.event.repository.name }}/pt/" VITE_OUT_DIR=pages-dist/pt npx vite build
+          cp pages-dist/pt/index.html pages-dist/pt/404.html
+
+          cat << 'EOF' > pages-dist/index.html
+          <!DOCTYPE html>
+          <html lang="id" class="dark">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>FitSync — Pilih Aplikasi</title>
+            <style>
+              body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif; background: #09090b; color: #f4f4f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+              .wrap { width: 100%; max-width: 420px; text-align: center; }
+              h1 { font-size: 28px; font-weight: 900; letter-spacing: -0.02em; margin: 0 0 8px; }
+              p { font-size: 13px; color: #a1a1aa; margin: 0 0 28px; }
+              .grid { display: grid; gap: 14px; }
+              a { display: block; text-decoration: none; padding: 18px 20px; border-radius: 16px; font-weight: 800; font-size: 16px; transition: transform .15s; }
+              a:active { transform: scale(0.98); }
+              .client { background: #a3e635; color: #09090b; }
+              .pt { background: #f97316; color: #09090b; }
+              .sub { display: block; font-size: 12px; font-weight: 600; opacity: 0.78; margin-top: 3px; }
+            </style>
+          </head>
+          <body>
+            <div class="wrap">
+              <h1>FITSYNC</h1>
+              <p>Pilih aplikasi yang ingin dibuka atau di-install ke Home Screen iPhone / Android:</p>
+              <div class="grid">
+                <a class="client" href="./client/">
+                  FitSync Client
+                  <span class="sub">Personal Workout Tracker</span>
+                </a>
+                <a class="pt" href="./pt/">
+                  FitSync PT
+                  <span class="sub">Coach &amp; Personal Trainer</span>
+                </a>
+              </div>
+            </div>
+          </body>
+          </html>
+          EOF
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -49,15 +90,15 @@ jobs:
       - name: Upload GitHub Pages Artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: ./pages-dist
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
 
-  # JOB 2: Build File .apk Android via Capacitor + Gradle secara Paralel
+  # JOB 2: Build File .apk Android Terpisah (FitSync-Client.apk & FitSync-PT.apk)
   build-android-apk:
-    name: Build Capacitor Android APK
+    name: Build Capacitor Android APKs (Client & PT)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -79,34 +120,41 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Build Web Assets & Sync Capacitor Android
-        run: npm run cap:sync
-
-      - name: Assemble Android Debug APK via Gradle
-        working-directory: ./android
+      - name: Build & Assemble FitSync Client APK
         run: |
+          npm run android:sync:client
+          cd android
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon
+          cd ..
+          cp android/app/build/outputs/apk/debug/app-debug.apk FitSync-Client.apk
 
-      - name: Prepare APK Output File
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk FitSync-Workout.apk
+      - name: Build & Assemble FitSync PT APK
+        run: |
+          npm run android:sync:pt
+          cd android
+          ./gradlew assembleDebug --no-daemon
+          cd ..
+          cp android/app/build/outputs/apk/debug/app-debug.apk FitSync-PT.apk
 
-      - name: Upload APK to Workflow Artifacts
+      - name: Upload APKs to Workflow Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: FitSync-Android-APK
-          path: FitSync-Workout.apk
+          name: FitSync-Android-APKs
+          path: |
+            FitSync-Client.apk
+            FitSync-PT.apk
           if-no-files-found: error
 
-      - name: Publish / Update APK on GitHub Releases
+      - name: Publish / Update APKs on GitHub Releases
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view latest-apk >/dev/null 2>&1; then
-            gh release upload latest-apk FitSync-Workout.apk --clobber
+            gh release upload latest-apk FitSync-Client.apk FitSync-PT.apk --clobber
           else
-            gh release create latest-apk FitSync-Workout.apk \
-              --title "FitSync Workout Android APK (Latest Build)" \
-              --notes "Unduh **FitSync-Workout.apk** langsung di HP Android untuk menginstal aplikasi Workout Tracker 100% Offline & Bebas Iklan (otomatis diperbarui dari branch main)."
+            gh release create latest-apk FitSync-Client.apk FitSync-PT.apk \
+              --title "FitSync Android APKs (Client & PT)" \
+              --notes "Unduh **FitSync-Client.apk** (untuk Client) atau **FitSync-PT.apk** (untuk Personal Trainer / Coach). Keduanya bisa di-install berdampingan di HP Android."
           fi

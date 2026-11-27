@@ -3,12 +3,13 @@ import {
   Database,
   Download,
   Edit3,
+  Moon,
+  Palette,
   Plus,
-  Smartphone,
+  Sun,
   Trash2,
   Upload,
-  UserCheck,
-  Users
+  UserCheck
 } from 'lucide-react';
 import {
   deleteProfile,
@@ -17,39 +18,32 @@ import {
   importDatabaseCSV,
   importDatabaseJSON,
   resetEntireDatabase,
-  setActiveProfile,
-  switchAppRole
+  setActiveProfile
 } from '../db/database';
+import { APP_CONFIG, IS_COACH_APP } from '../config/appFlavor';
 import { saveOrShareTextFile } from '../utils/fileExport';
 import { todayLocalISO } from './WorkoutView';
 
 export default function ProfilesBackupView({
-  appRole,
   profiles,
   activeProfile,
   allSessions,
   onOpenProfileModal,
-  notify
+  notify,
+  theme,
+  onSetTheme
 }) {
   const jsonInputRef = useRef(null);
   const csvInputRef = useRef(null);
 
-  const isCoach = appRole === 'coach';
-
-  const handleRoleSwitch = async (nextRole) => {
-    await switchAppRole(nextRole);
-    notify(
-      nextRole === 'coach'
-        ? 'Beralih ke Mode Coach / PT (Multi-Client)'
-        : 'Beralih ke Mode Pengguna Pribadi / Client'
-    );
-  };
+  const isCoach = IS_COACH_APP;
 
   const handleExportJSON = async () => {
     try {
       const content = await exportDatabaseJSON();
+      const prefix = isCoach ? 'FitSync_PT' : 'FitSync_Client';
       await saveOrShareTextFile(
-        `FitSync_Backup_${todayLocalISO()}.json`,
+        `${prefix}_Backup_${todayLocalISO()}.json`,
         content,
         'application/json'
       );
@@ -62,8 +56,9 @@ export default function ProfilesBackupView({
   const handleExportCSV = async () => {
     try {
       const content = await exportDatabaseCSV();
+      const prefix = isCoach ? 'FitSync_PT' : 'FitSync_Client';
       await saveOrShareTextFile(
-        `FitSync_Backup_${todayLocalISO()}.csv`,
+        `${prefix}_Backup_${todayLocalISO()}.csv`,
         content,
         'text/csv;charset=utf-8;'
       );
@@ -102,76 +97,84 @@ export default function ProfilesBackupView({
   const handleReset = async () => {
     if (
       !window.confirm(
-        'Hapus seluruh profil dan riwayat latihan dari penyimpanan lokal perangkat ini? Pastikan Anda sudah melakukan Export JSON/CSV bila diperlukan.'
+        'Hapus seluruh profil dan riwayat latihan dari perangkat ini? Pastikan Anda sudah melakukan Export JSON/CSV bila diperlukan.'
       )
     ) {
       return;
     }
     await resetEntireDatabase();
-    notify('Seluruh database lokal telah direset.');
+    notify('Seluruh data berhasil direset.');
   };
+
+  const primaryBtnClass = isCoach
+    ? 'bg-orange-500 hover:bg-orange-400 text-zinc-950'
+    : 'bg-lime-400 hover:bg-lime-300 text-zinc-950';
 
   return (
     <div className="space-y-4">
-      {/* PENGATURAN PERAN MULTI-ROLE */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+      {/* TEMA TAMPILAN LIGHT / DARK */}
+      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
         <div className="flex items-center gap-2">
-          <Users className="w-4 h-4 text-amber-400" />
+          <Palette className={`w-4 h-4 ${isCoach ? 'text-orange-500' : 'text-lime-500'}`} />
           <div>
-            <h2 className="text-base font-bold text-white">Mode Peran Aplikasi</h2>
-            <p className="text-xs text-slate-400">
-              Pilih peran sebagai Coach / PT atau Pengguna Pribadi / Client
+            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white tracking-tight">
+              Tema Tampilan
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Pilih tampilan Dark (Iron Carbon) atau Light (Studio Chalk)
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <div className="grid grid-cols-2 gap-1.5 bg-zinc-100 dark:bg-obsidian-950 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800">
           <button
             type="button"
-            onClick={() => handleRoleSwitch('client')}
-            className={`py-2 px-3 rounded-lg text-xs font-bold transition ${
-              !isCoach ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
+            onClick={() => onSetTheme('dark')}
+            className={`py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+              theme === 'dark'
+                ? primaryBtnClass
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
             }`}
           >
-            Pribadi / Client
+            <Moon className="w-3.5 h-3.5" />
+            Dark Mode
           </button>
           <button
             type="button"
-            onClick={() => handleRoleSwitch('coach')}
-            className={`py-2 px-3 rounded-lg text-xs font-bold transition ${
-              isCoach ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+            onClick={() => onSetTheme('light')}
+            className={`py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+              theme === 'light'
+                ? primaryBtnClass
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
             }`}
           >
-            Coach / PT (Multi-Client)
+            <Sun className="w-3.5 h-3.5" />
+            Light Mode
           </button>
         </div>
-
-        <p className="text-xs text-slate-400 leading-relaxed">
-          {isCoach
-            ? 'Mode Coach / PT aktif: Anda dapat mengelola banyak profil Client sekaligus, mengirim QR sesi Read-Only ke Client, dan menerima QR latihan mandiri Client.'
-            : 'Mode Client aktif: Catat latihan pribadi Anda, kirim QR laporan ke PT, dan lihat riwayat/grafik Read-Only kiriman PT.'}
-        </p>
       </div>
 
       {/* DAFTAR PROFIL PENGGUNA / CLIENT */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h2 className="text-base font-bold text-white">
+            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white tracking-tight">
               {isCoach ? `Daftar Profil Client (${profiles.length})` : 'Profil Pengguna'}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Tinggi, Berat Badan, &amp; Umur digunakan untuk kalkulasi kalori
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenProfileModal(null)}
-            className="inline-flex items-center gap-1 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {isCoach ? 'Tambah Client' : 'Tambah Profil'}
-          </button>
+          {isCoach && (
+            <button
+              type="button"
+              onClick={() => onOpenProfileModal(null)}
+              className={`inline-flex items-center gap-1 text-xs font-extrabold px-3 py-2 rounded-xl transition ${primaryBtnClass}`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Tambah Client
+            </button>
+          )}
         </div>
 
         <div className="space-y-2.5">
@@ -181,20 +184,32 @@ export default function ProfilesBackupView({
             return (
               <div
                 key={p.uid}
-                className={`bg-slate-950/90 border rounded-xl p-3.5 flex items-center justify-between gap-3 flex-wrap ${
-                  isCurrent ? 'border-emerald-500/70' : 'border-slate-800'
+                className={`bg-zinc-50 dark:bg-obsidian-950/90 border rounded-xl p-3.5 flex items-center justify-between gap-3 flex-wrap ${
+                  isCurrent
+                    ? isCoach
+                      ? 'border-orange-500/70'
+                      : 'border-lime-500/70'
+                    : 'border-zinc-200 dark:border-zinc-800'
                 }`}
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-white">{p.name}</span>
+                    <span className="font-extrabold text-sm text-zinc-900 dark:text-white">
+                      {p.name}
+                    </span>
                     {isCurrent && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                          isCoach
+                            ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30'
+                            : 'bg-lime-500/15 text-lime-700 dark:text-lime-400 border-lime-500/30'
+                        }`}
+                      >
                         Aktif
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-slate-400 mt-0.5">
+                  <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
                     TB: {p.heightCm} cm • BB: {p.weightKg} kg • Umur: {p.age} thn • ({sessionCount}{' '}
                     sesi)
                   </div>
@@ -205,7 +220,7 @@ export default function ProfilesBackupView({
                     <button
                       type="button"
                       onClick={() => setActiveProfile(p.uid)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300"
+                      className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-zinc-200 dark:bg-obsidian-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
                       Pilih
@@ -214,7 +229,7 @@ export default function ProfilesBackupView({
                   <button
                     type="button"
                     onClick={() => onOpenProfileModal(p)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
+                    className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-zinc-200 dark:bg-obsidian-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     Edit
@@ -232,7 +247,7 @@ export default function ProfilesBackupView({
                           }
                         }
                       }}
-                      className="p-1.5 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
+                      className="p-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/25"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -244,14 +259,16 @@ export default function ProfilesBackupView({
         </div>
       </div>
 
-      {/* DATABASE DEXIE.JS & BACKUP JSON / CSV */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+      {/* BACKUP & RESTORE DATA */}
+      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-sm">
         <div className="flex items-center gap-2">
-          <Database className="w-4 h-4 text-emerald-400" />
+          <Database className={`w-4 h-4 ${isCoach ? 'text-orange-500' : 'text-lime-500'}`} />
           <div>
-            <h2 className="text-base font-bold text-white">Database Lokal Dexie.js &amp; Backup</h2>
-            <p className="text-xs text-slate-400">
-              Penyimpanan IndexedDB 100% Offline • Export &amp; Import ke JSON atau CSV
+            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white tracking-tight">
+              Cadangan &amp; Pemulihan Data
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Export &amp; Import data latihan ke format JSON atau CSV
             </p>
           </div>
         </div>
@@ -260,7 +277,7 @@ export default function ProfilesBackupView({
           <button
             type="button"
             onClick={handleExportJSON}
-            className="py-2.5 px-3 rounded-xl font-bold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center gap-1.5"
+            className={`py-2.5 px-3 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition ${primaryBtnClass}`}
           >
             <Download className="w-4 h-4" />
             Export JSON
@@ -268,7 +285,7 @@ export default function ProfilesBackupView({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="py-2.5 px-3 rounded-xl font-bold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center gap-1.5"
+            className="py-2.5 px-3 rounded-xl font-extrabold text-xs bg-sky-500 hover:bg-sky-400 text-zinc-950 flex items-center justify-center gap-1.5 transition"
           >
             <Download className="w-4 h-4" />
             Export CSV
@@ -286,9 +303,9 @@ export default function ProfilesBackupView({
           <button
             type="button"
             onClick={() => jsonInputRef.current?.click()}
-            className="py-2.5 px-3 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 flex items-center justify-center gap-1.5"
+            className="py-2.5 px-3 rounded-xl font-bold text-xs bg-zinc-100 dark:bg-obsidian-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center gap-1.5 transition"
           >
-            <Upload className="w-4 h-4 text-emerald-400" />
+            <Upload className="w-4 h-4" />
             Import JSON
           </button>
 
@@ -302,44 +319,25 @@ export default function ProfilesBackupView({
           <button
             type="button"
             onClick={() => csvInputRef.current?.click()}
-            className="py-2.5 px-3 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 flex items-center justify-center gap-1.5"
+            className="py-2.5 px-3 rounded-xl font-bold text-xs bg-zinc-100 dark:bg-obsidian-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center gap-1.5 transition"
           >
-            <Upload className="w-4 h-4 text-sky-400" />
+            <Upload className="w-4 h-4" />
             Import CSV
           </button>
         </div>
 
-        <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2 flex-wrap">
-          <span className="text-xs text-slate-400">Kosongkan seluruh penyimpanan perangkat?</span>
+        <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            Kosongkan seluruh data di perangkat ini?
+          </span>
           <button
             type="button"
             onClick={handleReset}
-            className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30"
+            className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/30"
           >
             Reset Semua Data
           </button>
         </div>
-      </div>
-
-      {/* INFO INSTALL SAFARI iOS & ANDROID APK */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-2">
-        <div className="flex items-center gap-2 text-slate-100 font-bold text-sm">
-          <Smartphone className="w-4 h-4 text-sky-400" />
-          Instalasi PWA Safari iOS &amp; Android Offline
-        </div>
-        <ul className="text-xs text-slate-400 space-y-1.5 list-disc pl-4 leading-relaxed">
-          <li>
-            <b className="text-slate-200">iPhone / iPad (Safari iOS):</b> Ketuk ikon{' '}
-            <b>Share (Bagikan)</b> di bilah bawah Safari, lalu pilih{' '}
-            <b>&quot;Add to Home Screen / Tambah ke Layar Utama&quot;</b>. Aplikasi berjalan penuh
-            tanpa internet dengan ikon layar utama penuh.
-          </li>
-          <li>
-            <b className="text-slate-200">Android (APK / PWA):</b> Proyek ini telah dikonfigurasi
-            dengan <b>Capacitor Android</b> untuk di-build langsung menjadi file <code>.apk</code>{' '}
-            maupun di-install langsung dari browser Chrome.
-          </li>
-        </ul>
       </div>
     </div>
   );
