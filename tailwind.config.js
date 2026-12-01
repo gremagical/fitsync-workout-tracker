@@ -8,25 +8,39 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: {
-          950: '#09090b',
-          900: '#121216',
-          850: '#18181d',
-          800: '#222229'
+        // Light mode matte studio surfaces
+        chalk: {
+          50: '#faf9f6',
+          100: '#f4f3ef',
+          200: '#eae7df',
+          300: '#dcd8cd'
         },
-        volt: {
-          400: '#bef264',
-          500: '#a3e635',
-          600: '#65a30d'
+        // Dark mode matte iron carbon surfaces
+        carbon: {
+          950: '#0d0e10',
+          900: '#15171b',
+          850: '#1b1e24',
+          800: '#23272f',
+          700: '#2f343f'
         },
-        blaze: {
-          400: '#fb923c',
-          500: '#f97316',
-          600: '#ea580c'
+        ink: {
+          900: '#141413',
+          700: '#3c3a35',
+          500: '#615e56'
+        },
+        // Mature PT accent: Terracotta / Burnt Orange
+        terracotta: {
+          50: '#fff5f0',
+          100: '#ffe6d9',
+          400: '#f97316',
+          500: '#ea580c',
+          600: '#c2410c',
+          700: '#9a3412'
         }
       },
       fontFamily: {
-        display: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif']
+        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Barlow Condensed"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif']
       }
     }
   },

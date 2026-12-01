@@ -18,14 +18,11 @@ function formatCompactNumber(val) {
   return n.toLocaleString('id-ID');
 }
 
-/**
- * Grafik Tren Progres SVG — tajam & terbaca jelas di Light maupun Dark Mode
- */
 function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
   if (!points || points.length === 0) {
     return (
-      <div className="h-52 rounded-2xl bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-xs font-medium text-zinc-500 px-4 text-center">
-        Belum ada data latihan pada periode ini.
+      <div className="h-52 rounded-xl bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 flex items-center justify-center text-xs font-medium text-ink-500 dark:text-zinc-400 px-4 text-center">
+        Belum ada data latihan pada periode ini. Catat sesi di tab Latihan untuk melihat grafik tren.
       </div>
     );
   }
@@ -67,11 +64,16 @@ function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
   const gradId = `trendGrad_${accentHex.replace('#', '')}`;
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 p-2.5">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto select-none">
+    <div className="w-full overflow-hidden rounded-xl bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 p-2.5">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label="Grafik tren progres latihan"
+        className="w-full h-auto select-none"
+      >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={accentHex} stopOpacity="0.28" />
+            <stop offset="0%" stopColor={accentHex} stopOpacity="0.22" />
             <stop offset="100%" stopColor={accentHex} stopOpacity="0.01" />
           </linearGradient>
         </defs>
@@ -86,7 +88,7 @@ function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
                 y1={y}
                 x2={width - pad.right}
                 y2={y}
-                className="stroke-zinc-200 dark:stroke-zinc-800"
+                className="stroke-chalk-300 dark:stroke-carbon-700"
                 strokeWidth="1"
                 strokeDasharray={i === 0 ? undefined : '4 4'}
               />
@@ -94,7 +96,7 @@ function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
                 x={pad.left - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-zinc-500 dark:fill-zinc-400"
+                className="fill-ink-500 dark:fill-zinc-400"
                 fontSize="11"
                 fontWeight="600"
               >
@@ -120,29 +122,18 @@ function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
           const isSelected = selectedIdx === c.idx;
           const showLbl = isSelected || c.idx % labelStep === 0 || c.idx === coords.length - 1;
           return (
-            <g
-              key={c.idx}
-              onClick={() => onSelectIdx?.(c.idx)}
-              className="cursor-pointer"
-            >
-              {/* Invisible hit target for easier mobile tapping */}
+            <g key={c.idx} onClick={() => onSelectIdx?.(c.idx)} className="cursor-pointer">
               <circle cx={c.x} cy={c.y} r="16" fill="transparent" />
 
               {isSelected && (
-                <circle
-                  cx={c.x}
-                  cy={c.y}
-                  r="9"
-                  fill={accentHex}
-                  fillOpacity="0.2"
-                />
+                <circle cx={c.x} cy={c.y} r="9" fill={accentHex} fillOpacity="0.2" />
               )}
 
               <circle
                 cx={c.x}
                 cy={c.y}
                 r={isSelected ? '5.5' : '4.5'}
-                className="fill-white dark:fill-obsidian-950"
+                className="fill-white dark:fill-carbon-950"
                 stroke={accentHex}
                 strokeWidth="2.8"
               />
@@ -153,7 +144,7 @@ function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
                     x={c.x}
                     y={c.y - 12}
                     textAnchor="middle"
-                    className="fill-zinc-900 dark:fill-zinc-100"
+                    className="fill-ink-900 dark:fill-zinc-100"
                     fontSize="11.5"
                     fontWeight="800"
                   >
@@ -164,7 +155,7 @@ function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
                     x={c.x}
                     y={pad.top + plotH + 20}
                     textAnchor="middle"
-                    className="fill-zinc-500 dark:fill-zinc-400"
+                    className="fill-ink-500 dark:fill-zinc-400"
                     fontSize="11"
                     fontWeight="600"
                   >
@@ -181,14 +172,20 @@ function TrendLineSVG({ points, unit, accentHex, selectedIdx, onSelectIdx }) {
 }
 
 export default function ProgressView({ activeProfile, sessions, exercises }) {
-  const [period, setPeriod] = useState('weekly'); // 'weekly' | 'monthly' | 'all'
+  const [period, setPeriod] = useState('weekly');
   const [anchorDate, setAnchorDate] = useState(todayLocalISO);
   const [selectedExercise, setSelectedExercise] = useState(ALL_EXERCISES_KEY);
-  const [metric, setMetric] = useState('calories'); // All: 'calories'|'volume'|'reps' ; Single: 'maxWeight'|'maxReps'|'volume'
+  const [metric, setMetric] = useState('calories');
   const [selectedPointIdx, setSelectedPointIdx] = useState(null);
 
   const isCoach = IS_COACH_APP;
-  const accentHex = isCoach ? '#f97316' : '#84cc16';
+  const accentHex = isCoach ? '#ea580c' : '#059669';
+  const accentBar = isCoach
+    ? 'bg-terracotta-600 dark:bg-terracotta-500'
+    : 'bg-emerald-700 dark:bg-emerald-500';
+  const accentText = isCoach
+    ? 'text-terracotta-600 dark:text-terracotta-400'
+    : 'text-emerald-700 dark:text-emerald-400';
 
   const periodSessions = useMemo(() => {
     const all = [...(sessions || [])].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
@@ -279,7 +276,6 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
   const trendPoints = useMemo(() => {
     const pts = [];
     if (isAllMode) {
-      // Gabungkan per tanggal agar total harian / sesi langsung terlihat
       const byDate = new Map();
       periodSessions.forEach((s) => {
         if (s.attendance !== 'hadir') return;
@@ -314,10 +310,7 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
             : metric === 'reps'
             ? Math.round(d.reps)
             : Math.round(d.volume);
-        pts.push({
-          ...d,
-          value: val
-        });
+        pts.push({ ...d, value: val });
       });
       return pts;
     }
@@ -376,36 +369,34 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
   const maxFreq = Math.max(...stats.freqList.map((f) => f.count), 1);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* HEADER & FILTER PERIODE */}
-      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+      <section className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white tracking-tight">
+            <h2 className="font-display text-xl font-bold uppercase tracking-wide text-ink-900 dark:text-white leading-tight">
               Progres &amp; Kalori
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {activeProfile?.name}
-            </p>
+            <p className="text-xs text-ink-500 dark:text-zinc-400">{activeProfile?.name}</p>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] font-bold">
-            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums">
+            <span className="px-2.5 py-1 rounded-md bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">
               Hadir {stats.hadir}
             </span>
             {stats.izin > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400">
+              <span className="px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30">
                 Izin {stats.izin}
               </span>
             )}
             {stats.libur > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-400">
+              <span className="px-2.5 py-1 rounded-md bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30">
                 Libur {stats.libur}
               </span>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1 bg-zinc-100 dark:bg-obsidian-950 p-1 rounded-xl">
+        <div className="grid grid-cols-3 gap-1 bg-chalk-100 dark:bg-carbon-950 p-1 rounded-xl border border-chalk-300 dark:border-carbon-700">
           {[
             { id: 'weekly', label: '7 Hari' },
             { id: 'monthly', label: '30 Hari' },
@@ -414,14 +405,15 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
             <button
               key={t.id}
               type="button"
+              aria-pressed={period === t.id}
               onClick={() => {
                 setPeriod(t.id);
                 setSelectedPointIdx(null);
               }}
-              className={`py-2 px-2 rounded-lg text-xs font-bold transition ${
+              className={`min-h-[38px] px-2 rounded-lg text-xs font-bold transition-colors ${
                 period === t.id
-                  ? 'bg-white dark:bg-obsidian-800 text-zinc-900 dark:text-white shadow-sm'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  ? 'bg-white dark:bg-carbon-800 text-ink-900 dark:text-white shadow-sm'
+                  : 'text-ink-500 dark:text-zinc-400 hover:text-ink-900 dark:hover:text-zinc-100'
               }`}
             >
               {t.label}
@@ -431,79 +423,91 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
 
         {period !== 'all' && (
           <div className="flex items-center justify-between gap-3 pt-0.5">
-            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            <label
+              htmlFor="progress-anchor-date"
+              className="text-xs font-semibold text-ink-500 dark:text-zinc-400"
+            >
               Sampai Tanggal
-            </span>
+            </label>
             <input
+              id="progress-anchor-date"
               type="date"
               value={anchorDate}
               onChange={(e) => setAnchorDate(e.target.value)}
-              className="bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-1.5 text-xs font-bold text-zinc-900 dark:text-zinc-100 outline-none"
+              className="bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-lg px-3 py-1.5 text-xs font-bold text-ink-900 dark:text-zinc-100"
             />
           </div>
         )}
-      </div>
+      </section>
 
-      {/* KPI RINGKASAN — TOTAL KESELURUHAN */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            <Flame className="w-3.5 h-3.5 text-orange-500" />
-            Total Kalori
+      {/* KPI RINGKASAN */}
+      <section aria-label="Ringkasan performa" className="grid grid-cols-3 gap-2.5">
+        <div className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-500 dark:text-zinc-400">
+            <Flame className={`w-3.5 h-3.5 ${accentText}`} aria-hidden="true" />
+            Kalori
           </div>
-          <div className="text-xl sm:text-2xl font-black tabular-nums text-zinc-900 dark:text-white mt-1 leading-none">
+          <div className="font-display text-3xl font-bold tabular-nums text-ink-900 dark:text-white mt-1 leading-none">
             {stats.totalCalories.toLocaleString('id-ID')}
           </div>
-          <div className="text-[10px] font-semibold text-zinc-400 mt-1">kkal terbakar</div>
+          <div className="text-[11px] font-medium text-ink-500 dark:text-zinc-400 mt-1">
+            kkal terbakar
+          </div>
         </div>
 
-        <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            <Activity className="w-3.5 h-3.5 text-sky-500" />
-            Total Volume
+        <div className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-500 dark:text-zinc-400">
+            <Activity className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            Volume
           </div>
-          <div className="text-xl sm:text-2xl font-black tabular-nums text-zinc-900 dark:text-white mt-1 leading-none">
+          <div className="font-display text-3xl font-bold tabular-nums text-ink-900 dark:text-white mt-1 leading-none">
             {formatCompactNumber(stats.totalVolume)}
           </div>
-          <div className="text-[10px] font-semibold text-zinc-400 mt-1">kg terangkat</div>
+          <div className="text-[11px] font-medium text-ink-500 dark:text-zinc-400 mt-1">
+            kg terangkat
+          </div>
         </div>
 
-        <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            <TrendingUp className="w-3.5 h-3.5 text-lime-500" />
-            Kehadiran
+        <div className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-500 dark:text-zinc-400">
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+            Sesi
           </div>
-          <div className="text-xl sm:text-2xl font-black tabular-nums text-zinc-900 dark:text-white mt-1 leading-none">
+          <div className="font-display text-3xl font-bold tabular-nums text-ink-900 dark:text-white mt-1 leading-none">
             {stats.hadir}x
           </div>
-          <div className="text-[10px] font-semibold text-zinc-400 mt-1">sesi selesai</div>
-        </div>
-      </div>
-
-      {/* GRAFIK TREN PROGRES (SEMUA GERAKAN + PER VARIASI) */}
-      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight">
-              Grafik Tren Latihan
-            </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {isAllMode
-                ? 'Akumulasi seluruh gerakan & kardio per hari'
-                : `Progres khusus variasi ${selectedExercise}`}
-            </p>
+          <div className="text-[11px] font-medium text-ink-500 dark:text-zinc-400 mt-1">
+            hadir selesai
           </div>
+        </div>
+      </section>
+
+      {/* GRAFIK TREN PROGRES */}
+      <section className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div>
+          <h3 className="font-display text-lg font-bold uppercase tracking-wide text-ink-900 dark:text-white leading-tight">
+            {isAllMode ? 'Tren Total Harian' : `Tren ${selectedExercise}`}
+          </h3>
+          <p className="text-xs text-ink-500 dark:text-zinc-400">
+            {isAllMode
+              ? 'Akumulasi seluruh gerakan beban dan kardio per hari'
+              : `Perkembangan beban dan volume untuk ${selectedExercise}`}
+          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">
+            <label
+              htmlFor="progress-exercise-select"
+              className="block text-[11px] font-semibold text-ink-500 dark:text-zinc-400 mb-1"
+            >
               Cakupan Gerakan
             </label>
             <select
+              id="progress-exercise-select"
               value={selectedExercise}
               onChange={(e) => handleExerciseChange(e.target.value)}
-              className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-zinc-900 dark:text-zinc-100 outline-none"
+              className="w-full bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-lg px-3 py-2 text-xs font-bold text-ink-900 dark:text-zinc-100"
             >
               <option value={ALL_EXERCISES_KEY}>Semua Gerakan (Total Sesi)</option>
               {stats.exerciseOptions.map((name) => (
@@ -515,16 +519,20 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1">
+            <label
+              htmlFor="progress-metric-select"
+              className="block text-[11px] font-semibold text-ink-500 dark:text-zinc-400 mb-1"
+            >
               Metrik
             </label>
             <select
+              id="progress-metric-select"
               value={metric}
               onChange={(e) => {
                 setMetric(e.target.value);
                 setSelectedPointIdx(null);
               }}
-              className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs font-bold text-zinc-900 dark:text-zinc-100 outline-none"
+              className="w-full bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-lg px-3 py-2 text-xs font-bold text-ink-900 dark:text-zinc-100"
             >
               {isAllMode ? (
                 <>
@@ -543,26 +551,25 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
           </div>
         </div>
 
-        {/* Strip Ringkasan Grafik */}
         {trendPoints.length > 0 && (
-          <div className="grid grid-cols-3 gap-2 bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-center">
+          <div className="grid grid-cols-3 gap-2 bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-xl p-2.5 text-center">
             <div>
-              <div className="text-[10px] font-semibold text-zinc-500">Total Periode</div>
-              <div className="text-xs sm:text-sm font-black tabular-nums text-zinc-900 dark:text-white">
+              <div className="text-[11px] font-medium text-ink-500 dark:text-zinc-400">Total</div>
+              <div className="font-display text-lg font-bold tabular-nums text-ink-900 dark:text-white">
                 {trendSummary.sum.toLocaleString('id-ID')}
                 {chartUnit}
               </div>
             </div>
-            <div className="border-x border-zinc-200 dark:border-zinc-800">
-              <div className="text-[10px] font-semibold text-zinc-500">Rata-rata / Hari</div>
-              <div className="text-xs sm:text-sm font-black tabular-nums text-zinc-900 dark:text-white">
+            <div className="border-x border-chalk-300 dark:border-carbon-700">
+              <div className="text-[11px] font-medium text-ink-500 dark:text-zinc-400">Rata-rata</div>
+              <div className="font-display text-lg font-bold tabular-nums text-ink-900 dark:text-white">
                 {trendSummary.avg.toLocaleString('id-ID')}
                 {chartUnit}
               </div>
             </div>
             <div>
-              <div className="text-[10px] font-semibold text-zinc-500">Tertinggi</div>
-              <div className="text-xs sm:text-sm font-black tabular-nums text-zinc-900 dark:text-white">
+              <div className="text-[11px] font-medium text-ink-500 dark:text-zinc-400">Tertinggi</div>
+              <div className="font-display text-lg font-bold tabular-nums text-ink-900 dark:text-white">
                 {trendSummary.peak.toLocaleString('id-ID')}
                 {chartUnit}
               </div>
@@ -578,43 +585,42 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
           onSelectIdx={setSelectedPointIdx}
         />
 
-        {/* Detail Titik Terpilih (Khusus Mode Semua Gerakan) */}
         {isAllMode && activePoint && (
-          <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 text-xs">
-            <span className="font-bold text-zinc-700 dark:text-zinc-200">
+          <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-2.5 rounded-xl bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 text-xs">
+            <span className="font-bold text-ink-900 dark:text-zinc-100">
               Detail {formatShortDate(activePoint.date)}
             </span>
-            <div className="flex items-center gap-3 tabular-nums text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+            <div className="flex items-center gap-3 tabular-nums text-xs font-medium text-ink-700 dark:text-zinc-300">
               <span>
-                Beban: <b className="text-zinc-900 dark:text-white">{Math.round(activePoint.weightCalories)} kkal</b>
+                Beban: <b className="text-ink-900 dark:text-white">{Math.round(activePoint.weightCalories)} kkal</b>
               </span>
               <span>
-                Kardio: <b className="text-zinc-900 dark:text-white">{Math.round(activePoint.cardioCalories)} kkal</b>
+                Kardio: <b className="text-ink-900 dark:text-white">{Math.round(activePoint.cardioCalories)} kkal</b>
               </span>
               <span>
-                Total: <b className="text-orange-600 dark:text-orange-400">{Math.round(activePoint.calories)} kkal</b>
+                Total: <b className={accentText}>{Math.round(activePoint.calories)} kkal</b>
               </span>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
       {/* FREKUENSI LATIHAN PER GERAKAN */}
-      <div className="bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3">
+      <section className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-2">
-          <BarChart3 className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
+          <BarChart3 className="w-4 h-4 text-ink-500 dark:text-zinc-400" aria-hidden="true" />
           <div>
-            <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white tracking-tight">
+            <h3 className="font-display text-lg font-bold uppercase tracking-wide text-ink-900 dark:text-white leading-tight">
               Frekuensi per Gerakan
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Jumlah sesi untuk setiap variasi gerakan
+            <p className="text-xs text-ink-500 dark:text-zinc-400">
+              Jumlah sesi untuk setiap variasi gerakan beban
             </p>
           </div>
         </div>
 
         {stats.freqList.length === 0 ? (
-          <p className="text-xs text-zinc-500 text-center py-6 bg-zinc-50 dark:bg-obsidian-950 rounded-xl border border-zinc-200 dark:border-zinc-800">
+          <p className="text-xs text-ink-500 dark:text-zinc-400 text-center py-6 bg-chalk-50 dark:bg-carbon-950 rounded-xl border border-chalk-200 dark:border-carbon-800">
             Belum ada catatan latihan beban pada periode ini.
           </p>
         ) : (
@@ -622,16 +628,14 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
             {stats.freqList.map((item) => (
               <div key={item.name} className="space-y-1">
                 <div className="flex justify-between text-xs">
-                  <span className="font-bold text-zinc-800 dark:text-zinc-200">{item.name}</span>
-                  <span className="font-extrabold tabular-nums text-zinc-600 dark:text-zinc-300">
+                  <span className="font-bold text-ink-900 dark:text-zinc-100">{item.name}</span>
+                  <span className="font-bold tabular-nums text-ink-700 dark:text-zinc-300">
                     {item.count}x
                   </span>
                 </div>
-                <div className="h-2 w-full bg-zinc-100 dark:bg-obsidian-950 rounded-full overflow-hidden">
+                <div className="h-2 w-full bg-chalk-200 dark:bg-carbon-950 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${
-                      isCoach ? 'bg-orange-500' : 'bg-lime-500'
-                    }`}
+                    className={`h-full rounded-full ${accentBar}`}
                     style={{ width: `${Math.max(8, (item.count / maxFreq) * 100)}%` }}
                   />
                 </div>
@@ -639,7 +643,7 @@ export default function ProgressView({ activeProfile, sessions, exercises }) {
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

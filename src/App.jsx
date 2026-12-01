@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   BarChart3,
+  Camera,
   Download,
   Dumbbell,
   Flame,
@@ -13,6 +14,7 @@ import {
   Users,
   X
 } from 'lucide-react';
+import { resizeAvatarFile } from './utils/avatar';
 import {
   db,
   ensurePersistentStorage,
@@ -40,7 +42,8 @@ export default function App() {
     name: '',
     heightCm: '170',
     weightKg: '65',
-    age: '25'
+    age: '25',
+    avatarDataUrl: ''
   });
 
   // PWA Install Prompts (Chrome/Android & Safari iOS Helper)
@@ -59,6 +62,15 @@ export default function App() {
     applyTheme(theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (!profileModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setProfileModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [profileModalOpen]);
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
@@ -72,7 +84,6 @@ export default function App() {
     };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
 
-    // Deteksi Safari iOS yang belum di-install ke Home Screen
     const ua = window.navigator.userAgent || '';
     const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
     const isStandalone =
@@ -85,7 +96,6 @@ export default function App() {
     return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
   }, []);
 
-  // Live Reactive Queries dari Dexie.js (IndexedDB)
   const appState = useLiveQuery(async () => {
     const [meta, profiles, exercises, cardioTypes, allSessions] = await Promise.all([
       db.settings.get('app_meta'),
@@ -123,12 +133,25 @@ export default function App() {
         name: prof.name,
         heightCm: String(prof.heightCm),
         weightKg: String(prof.weightKg),
-        age: String(prof.age)
+        age: String(prof.age),
+        avatarDataUrl: prof.avatarDataUrl || ''
       });
     } else {
-      setProfForm({ uid: '', name: '', heightCm: '170', weightKg: '65', age: '25' });
+      setProfForm({ uid: '', name: '', heightCm: '170', weightKg: '65', age: '25', avatarDataUrl: '' });
     }
     setProfileModalOpen(true);
+  };
+
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeAvatarFile(file, 160);
+      setProfForm((f) => ({ ...f, avatarDataUrl: dataUrl }));
+    } catch (err) {
+      notify(err.message, true);
+    }
   };
 
   const handleSaveProfileModal = async (e) => {
@@ -139,7 +162,8 @@ export default function App() {
         name: profForm.name,
         heightCm: Number(profForm.heightCm) || 170,
         weightKg: Number(profForm.weightKg) || 65,
-        age: Number(profForm.age) || 25
+        age: Number(profForm.age) || 25,
+        avatarDataUrl: profForm.avatarDataUrl || ''
       });
       await setActiveProfile(saved.uid);
       setProfileModalOpen(false);
@@ -156,11 +180,10 @@ export default function App() {
     setDeferredPrompt(null);
   };
 
-  // Loading state awal pembacaan IndexedDB
   if (!appState) {
     return (
-      <div className="min-h-screen bg-zinc-100 dark:bg-obsidian-950 flex items-center justify-center text-zinc-500 dark:text-zinc-400 text-sm font-semibold">
-        Memuat {APP_CONFIG.appName}...
+      <div className="min-h-screen bg-chalk-100 dark:bg-carbon-950 flex flex-col items-center justify-center gap-2 text-ink-500 dark:text-zinc-400 text-sm font-semibold">
+        <span>Memuat data {APP_CONFIG.appName}...</span>
       </div>
     );
   }
@@ -168,23 +191,39 @@ export default function App() {
   const isOnboarded = appState.profiles.length > 0;
   const isCoach = IS_COACH_APP;
 
-  const navActiveClass = isCoach
-    ? 'text-orange-600 dark:text-orange-400 bg-orange-500/12'
-    : 'text-lime-700 dark:text-lime-400 bg-lime-500/12';
+  const brandBg = isCoach
+    ? 'bg-terracotta-600 dark:bg-terracotta-500 text-white'
+    : 'bg-emerald-700 dark:bg-emerald-500 text-white dark:text-carbon-950';
+
+  const primaryBtn = isCoach
+    ? 'bg-terracotta-600 hover:bg-terracotta-700 dark:bg-terracotta-500 dark:hover:bg-terracotta-400 text-white dark:text-carbon-950'
+    : 'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-carbon-950';
+
+  const navActiveText = isCoach
+    ? 'text-terracotta-600 dark:text-terracotta-400'
+    : 'text-emerald-700 dark:text-emerald-400';
+
+  const navActiveBar = isCoach
+    ? 'bg-terracotta-600 dark:bg-terracotta-400'
+    : 'bg-emerald-700 dark:bg-emerald-400';
 
   return (
     <>
       {/* TOAST NOTIFICATIONS */}
-      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md space-y-2 pointer-events-none pt-safe">
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md space-y-2 pointer-events-none pt-safe"
+      >
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto px-4 py-3 rounded-xl text-xs font-bold shadow-xl border-l-4 bg-white dark:bg-obsidian-800 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700 ${
+            className={`pointer-events-auto px-4 py-3 rounded-xl text-xs font-semibold shadow-lg border bg-white dark:bg-carbon-850 text-ink-900 dark:text-zinc-100 ${
               t.isError
-                ? 'border-l-rose-500'
+                ? 'border-rose-500/60'
                 : isCoach
-                ? 'border-l-orange-500'
-                : 'border-l-lime-500'
+                ? 'border-terracotta-500/60'
+                : 'border-emerald-600/60'
             }`}
           >
             {t.msg}
@@ -195,32 +234,29 @@ export default function App() {
       {!isOnboarded ? (
         <OnboardingScreen notify={notify} theme={theme} onToggleTheme={toggleTheme} />
       ) : (
-        <div className="min-h-screen gym-bg bg-zinc-100 dark:bg-obsidian-950 text-zinc-900 dark:text-zinc-100 main-bottom-pad transition-colors">
+        <div className="min-h-screen bg-chalk-100 dark:bg-carbon-950 text-ink-900 dark:text-zinc-100 main-bottom-pad transition-colors duration-150">
           {/* STICKY HEADER */}
-          <header className="sticky top-0 z-40 bg-white/90 dark:bg-obsidian-950/90 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/90 pt-safe">
+          <header className="sticky top-0 z-40 bg-white dark:bg-carbon-900 border-b border-chalk-300 dark:border-carbon-700 pt-safe">
             <div className="max-w-2xl mx-auto px-4 py-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                      isCoach
-                        ? 'bg-gradient-to-br from-orange-500 to-amber-500 text-zinc-950 shadow-md shadow-orange-500/20'
-                        : 'bg-gradient-to-br from-lime-400 to-emerald-500 text-zinc-950 shadow-md shadow-lime-500/20'
-                    }`}
+                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${brandBg}`}
+                    aria-hidden="true"
                   >
                     {isCoach ? (
-                      <Flame className="w-5 h-5 stroke-[2.5]" />
+                      <Flame className="w-5 h-5 stroke-[2.25]" />
                     ) : (
-                      <Dumbbell className="w-5 h-5 stroke-[2.5]" />
+                      <Dumbbell className="w-5 h-5 stroke-[2.25]" />
                     )}
                   </div>
                   <div>
-                    <div className="font-black uppercase text-sm sm:text-base tracking-tight text-zinc-900 dark:text-white leading-tight">
+                    <h1 className="font-display font-bold uppercase text-xl tracking-wide text-ink-900 dark:text-white leading-none">
                       {APP_CONFIG.appName}
-                    </div>
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    </h1>
+                    <p className="text-[11px] font-medium text-ink-500 dark:text-zinc-400 leading-tight mt-0.5">
                       {APP_CONFIG.tagline}
-                    </span>
+                    </p>
                   </div>
                 </div>
 
@@ -229,11 +265,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleInstallPWA}
-                      className={`inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-1.5 rounded-lg text-zinc-950 ${
-                        isCoach ? 'bg-orange-500 hover:bg-orange-400' : 'bg-lime-400 hover:bg-lime-300'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 min-h-[40px] rounded-lg transition-colors ${primaryBtn}`}
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
                       Install
                     </button>
                   )}
@@ -241,13 +275,13 @@ export default function App() {
                   <button
                     type="button"
                     onClick={toggleTheme}
-                    aria-label="Ganti Tema Light/Dark"
-                    className="p-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-obsidian-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 transition"
+                    aria-label={theme === 'dark' ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
+                    className="w-10 h-10 rounded-lg bg-chalk-100 hover:bg-chalk-200 dark:bg-carbon-800 dark:hover:bg-carbon-700 text-ink-700 dark:text-zinc-200 border border-chalk-300 dark:border-carbon-700 flex items-center justify-center transition-colors"
                   >
                     {theme === 'dark' ? (
-                      <Sun className="w-4 h-4 text-amber-400" />
+                      <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
                     ) : (
-                      <Moon className="w-4 h-4 text-zinc-700" />
+                      <Moon className="w-4 h-4 text-ink-700" aria-hidden="true" />
                     )}
                   </button>
                 </div>
@@ -255,40 +289,48 @@ export default function App() {
 
               {/* BANNER PETUNJUK INSTALL SAFARI iOS */}
               {showIosInstallHint && (
-                <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-sky-700 dark:text-sky-200">
+                <div className="bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs text-sky-900 dark:text-sky-200">
                   <span className="flex items-center gap-1.5">
-                    <Share className="w-3.5 h-3.5 shrink-0 text-sky-500 dark:text-sky-400" />
+                    <Share className="w-3.5 h-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                     Install {APP_CONFIG.appName} di iPhone: tap <b>Share</b> lalu{' '}
                     <b>Add to Home Screen</b>.
                   </span>
                   <button
                     type="button"
+                    aria-label="Tutup petunjuk install"
                     onClick={() => setShowIosInstallHint(false)}
-                    className="text-zinc-400 hover:text-zinc-900 dark:hover:text-white p-0.5"
+                    className="p-1.5 rounded text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               )}
 
               {/* PEMILIH PROFIL AKTIF & METRIK FISIK */}
-              <div className="bg-zinc-50 dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 flex items-center justify-between gap-2 flex-wrap">
+              <div className="bg-chalk-100 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-1 min-w-[180px]">
-                  <div
-                    className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 text-zinc-950 ${
-                      isCoach
-                        ? 'bg-gradient-to-br from-orange-400 to-amber-500'
-                        : 'bg-gradient-to-br from-lime-400 to-emerald-500'
-                    }`}
-                  >
-                    {(activeProfile?.name?.[0] || 'U').toUpperCase()}
-                  </div>
+                  {activeProfile?.avatarDataUrl ? (
+                    <img
+                      src={activeProfile.avatarDataUrl}
+                      alt={activeProfile.name}
+                      width="32"
+                      height="32"
+                      className="w-8 h-8 rounded-full object-cover shrink-0 border border-chalk-300 dark:border-carbon-700"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className={`w-8 h-8 rounded-full font-display font-bold text-sm flex items-center justify-center shrink-0 ${brandBg}`}
+                    >
+                      {(activeProfile?.name?.[0] || 'U').toUpperCase()}
+                    </div>
+                  )}
                   <select
-                    aria-label="Pilih Profil"
+                    aria-label="Pilih Profil Aktif"
                     value={activeProfile?.uid || ''}
                     disabled={!isCoach && appState.profiles.length <= 1}
                     onChange={(e) => setActiveProfile(e.target.value)}
-                    className="bg-white dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 rounded-lg px-2.5 py-1 text-xs font-bold text-zinc-900 dark:text-white flex-1 max-w-[210px] outline-none disabled:opacity-90"
+                    className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-ink-900 dark:text-white flex-1 max-w-[210px] disabled:opacity-80"
                   >
                     {appState.profiles.map((p) => (
                       <option key={p.uid} value={p.uid}>
@@ -300,24 +342,24 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => openProfileModal(null)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 text-orange-600 dark:text-orange-400 border border-orange-500/30 shrink-0 transition"
+                      className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-terracotta-100 hover:bg-terracotta-50 dark:bg-terracotta-600/20 dark:hover:bg-terracotta-600/30 text-terracotta-700 dark:text-terracotta-400 border border-terracotta-500/30 shrink-0 transition-colors"
                     >
-                      <Plus className="w-3 h-3" />
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       Client
                     </button>
                   )}
                 </div>
 
                 {activeProfile && (
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums text-zinc-600 dark:text-zinc-300">
-                    <span className="bg-white dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 rounded-md">
-                      {activeProfile.heightCm}cm
+                  <div className="flex items-center gap-1.5 text-xs font-semibold tabular-nums text-ink-700 dark:text-zinc-300">
+                    <span className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 px-2 py-0.5 rounded-md">
+                      {activeProfile.heightCm} cm
                     </span>
-                    <span className="bg-white dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 rounded-md">
-                      {activeProfile.weightKg}kg
+                    <span className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 px-2 py-0.5 rounded-md">
+                      {activeProfile.weightKg} kg
                     </span>
-                    <span className="bg-white dark:bg-obsidian-950 border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 rounded-md">
-                      {activeProfile.age}th
+                    <span className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 px-2 py-0.5 rounded-md">
+                      {activeProfile.age} th
                     </span>
                   </div>
                 )}
@@ -374,8 +416,11 @@ export default function App() {
             )}
           </main>
 
-          {/* BOTTOM NAVIGATION BAR (DENGAN SAFE AREA iOS) */}
-          <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-obsidian-950/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 pb-safe pt-1.5 px-2">
+          {/* BOTTOM NAVIGATION BAR */}
+          <nav
+            aria-label="Navigasi Utama"
+            className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-carbon-900 border-t border-chalk-300 dark:border-carbon-700 pb-safe px-2"
+          >
             <div className="max-w-2xl mx-auto grid grid-cols-4 gap-1">
               {[
                 { id: 'workout', label: 'Latihan', Icon: Dumbbell },
@@ -388,14 +433,21 @@ export default function App() {
                   <button
                     key={id}
                     type="button"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => setActiveTab(id)}
-                    className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-extrabold transition ${
+                    className={`relative flex flex-col items-center justify-center gap-1 min-h-[52px] pt-2 pb-1.5 text-[11px] font-bold transition-colors ${
                       active
-                        ? navActiveClass
-                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                        ? navActiveText
+                        : 'text-ink-500 dark:text-zinc-400 hover:text-ink-900 dark:hover:text-zinc-100'
                     }`}
                   >
-                    <Icon className="w-5 h-5" />
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className={`absolute top-0 left-1/2 -translate-x-1/2 w-10 h-0.5 rounded-full ${navActiveBar}`}
+                      />
+                    )}
+                    <Icon className="w-5 h-5" aria-hidden="true" />
                     <span>{label}</span>
                   </button>
                 );
@@ -405,41 +457,99 @@ export default function App() {
 
           {/* MODAL TAMBAH / EDIT PROFIL */}
           {profileModalOpen && (
-            <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="w-full max-w-md bg-white dark:bg-obsidian-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-2xl">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="profile-modal-title"
+              className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
+            >
+              <div className="w-full max-w-md bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-5 shadow-2xl">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-extrabold text-zinc-900 dark:text-white text-base uppercase tracking-tight">
+                  <h2
+                    id="profile-modal-title"
+                    className="font-display font-bold uppercase tracking-wide text-xl text-ink-900 dark:text-white"
+                  >
                     {profForm.uid ? 'Edit Profil' : isCoach ? 'Tambah Client Baru' : 'Tambah Profil Baru'}
-                  </h3>
+                  </h2>
                   <button
                     type="button"
+                    aria-label="Tutup modal profil"
                     onClick={() => setProfileModalOpen(false)}
-                    className="p-1.5 rounded-lg bg-zinc-100 dark:bg-obsidian-800 text-zinc-600 dark:text-zinc-300"
+                    className="w-9 h-9 rounded-lg bg-chalk-100 hover:bg-chalk-200 dark:bg-carbon-800 dark:hover:bg-carbon-700 text-ink-700 dark:text-zinc-300 flex items-center justify-center"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveProfileModal} className="space-y-3">
+                <form onSubmit={handleSaveProfileModal} className="space-y-3.5">
+                  {/* Upload Foto Profil */}
+                  <div className="flex items-center gap-3.5 pb-1">
+                    {profForm.avatarDataUrl ? (
+                      <img
+                        src={profForm.avatarDataUrl}
+                        alt="Foto profil"
+                        width="56"
+                        height="56"
+                        className="w-14 h-14 rounded-full object-cover border-2 border-chalk-300 dark:border-carbon-700 shrink-0"
+                      />
+                    ) : (
+                      <div
+                        aria-hidden="true"
+                        className="w-14 h-14 rounded-full bg-chalk-100 dark:bg-carbon-800 border border-chalk-300 dark:border-carbon-700 flex items-center justify-center text-ink-500 dark:text-zinc-400 font-display font-bold text-xl shrink-0"
+                      >
+                        {(profForm.name?.[0] || 'U').toUpperCase()}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 text-xs font-bold px-3 min-h-[40px] rounded-lg bg-chalk-100 dark:bg-carbon-800 hover:bg-chalk-200 dark:hover:bg-carbon-700 text-ink-900 dark:text-zinc-100 cursor-pointer border border-chalk-300 dark:border-carbon-700">
+                        <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                        {profForm.avatarDataUrl ? 'Ganti Foto' : 'Tambah Foto'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleAvatarUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      {profForm.avatarDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setProfForm((f) => ({ ...f, avatarDataUrl: '' }))}
+                          className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline px-2 py-2"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1">
+                    <label
+                      htmlFor="prof-name-input"
+                      className="block text-xs font-semibold text-ink-700 dark:text-zinc-300 mb-1"
+                    >
                       Nama Lengkap
                     </label>
                     <input
+                      id="prof-name-input"
                       type="text"
                       required
                       value={profForm.name}
                       onChange={(e) => setProfForm((f) => ({ ...f, name: e.target.value }))}
-                      placeholder={isCoach ? 'Nama Client' : 'Nama Pengguna'}
-                      className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2.5 text-zinc-900 dark:text-zinc-100 outline-none"
+                      placeholder={isCoach ? 'Masukkan nama client' : 'Masukkan nama lengkap'}
+                      className="w-full bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-lg px-3 py-2.5 text-ink-900 dark:text-zinc-100"
                     />
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-2.5">
                     <div>
-                      <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1">
+                      <label
+                        htmlFor="prof-height-input"
+                        className="block text-xs font-semibold text-ink-700 dark:text-zinc-300 mb-1"
+                      >
                         Tinggi (cm)
                       </label>
                       <input
+                        id="prof-height-input"
                         type="number"
                         min="80"
                         max="250"
@@ -447,14 +557,18 @@ export default function App() {
                         required
                         value={profForm.heightCm}
                         onChange={(e) => setProfForm((f) => ({ ...f, heightCm: e.target.value }))}
-                        className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-bold tabular-nums outline-none"
+                        className="w-full bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-lg px-3 py-2 text-ink-900 dark:text-zinc-100 font-bold tabular-nums"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1">
+                      <label
+                        htmlFor="prof-weight-input"
+                        className="block text-xs font-semibold text-ink-700 dark:text-zinc-300 mb-1"
+                      >
                         Berat (kg)
                       </label>
                       <input
+                        id="prof-weight-input"
                         type="number"
                         min="25"
                         max="300"
@@ -462,31 +576,31 @@ export default function App() {
                         required
                         value={profForm.weightKg}
                         onChange={(e) => setProfForm((f) => ({ ...f, weightKg: e.target.value }))}
-                        className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-bold tabular-nums outline-none"
+                        className="w-full bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-lg px-3 py-2 text-ink-900 dark:text-zinc-100 font-bold tabular-nums"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 mb-1">
+                      <label
+                        htmlFor="prof-age-input"
+                        className="block text-xs font-semibold text-ink-700 dark:text-zinc-300 mb-1"
+                      >
                         Umur (thn)
                       </label>
                       <input
+                        id="prof-age-input"
                         type="number"
                         min="8"
                         max="100"
                         required
                         value={profForm.age}
                         onChange={(e) => setProfForm((f) => ({ ...f, age: e.target.value }))}
-                        className="w-full bg-zinc-50 dark:bg-obsidian-950 border border-zinc-300 dark:border-zinc-800 rounded-xl px-3 py-2 text-zinc-900 dark:text-zinc-100 font-bold tabular-nums outline-none"
+                        className="w-full bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-lg px-3 py-2 text-ink-900 dark:text-zinc-100 font-bold tabular-nums"
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
-                    className={`w-full py-2.5 rounded-xl font-black uppercase tracking-wide text-xs text-zinc-950 mt-2 ${
-                      isCoach
-                        ? 'bg-orange-500 hover:bg-orange-400'
-                        : 'bg-lime-400 hover:bg-lime-300'
-                    }`}
+                    className={`w-full min-h-[44px] py-2.5 rounded-xl font-bold text-sm mt-2 transition-colors ${primaryBtn}`}
                   >
                     Simpan Profil
                   </button>

@@ -29,7 +29,7 @@ export default function QRSyncView({
   clearPreselectedSession,
   notify
 }) {
-  const [subTab, setSubTab] = useState('generate'); // 'generate' | 'scan'
+  const [subTab, setSubTab] = useState('generate');
   const [selectedIds, setSelectedIds] = useState([]);
   const [qrGenerated, setQrGenerated] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
@@ -44,7 +44,6 @@ export default function QRSyncView({
     (a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || 0) - (a.id || 0)
   );
 
-  // Pilih otomatis sesi terbaru atau sesi dari klik cepat
   useEffect(() => {
     if (preselectedSessionId) {
       setSubTab('generate');
@@ -67,7 +66,6 @@ export default function QRSyncView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProfile?.uid, preselectedSessionId, sessions?.length]);
 
-  // Bersihkan stream kamera saat pindah tab atau unmount
   useEffect(() => {
     return () => {
       stopLiveCamera();
@@ -94,7 +92,7 @@ export default function QRSyncView({
       setTimeout(async () => {
         if (qrCanvasRef.current) {
           await renderSyncQRCardToCanvas(qrCanvasRef.current, payload, {
-            subtitle: `${activeProfile.name} • ${chosen.length} Sesi Latihan`,
+            subtitle: `${activeProfile.name} | ${chosen.length} Sesi Latihan`,
             readOnly: appRole === 'coach'
           });
         }
@@ -125,7 +123,7 @@ export default function QRSyncView({
       const decoded = decodeSyncPayload(rawText);
       const result = await applyDecodedSyncPayload(decoded);
       setSyncResult(result);
-      notify(`Sinkronisasi berhasil: ${result.total} sesi untuk ${result.targetProfile.name}!`);
+      notify(`Sinkronisasi berhasil: ${result.total} sesi untuk ${result.targetProfile.name}.`);
     } catch (err) {
       notify(err.message, true);
     }
@@ -153,10 +151,8 @@ export default function QRSyncView({
         };
 
         try {
-          // Prioritaskan kamera belakang di iOS Safari & Android
           await scanner.start({ facingMode: 'environment' }, config, onScanSuccess, () => {});
         } catch {
-          // Fallback ke daftar kamera pertama (misal webcam laptop atau HP tertentu)
           const cameras = await Html5Qrcode.getCameras();
           if (!cameras || cameras.length === 0) {
             throw new Error('Kamera tidak ditemukan pada perangkat ini.');
@@ -211,31 +207,41 @@ export default function QRSyncView({
 
   const isCoach = appRole === 'coach';
 
+  const primaryBtn = isCoach
+    ? 'bg-terracotta-600 hover:bg-terracotta-700 dark:bg-terracotta-500 dark:hover:bg-terracotta-400 text-white dark:text-carbon-950'
+    : 'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white dark:text-carbon-950';
+
+  const accentText = isCoach
+    ? 'text-terracotta-600 dark:text-terracotta-400'
+    : 'text-emerald-700 dark:text-emerald-400';
+
   return (
-    <div className="space-y-4">
-      {/* SUB-TAB PILIHAN KIRIM ATAU TERIMA */}
-      <div className="grid grid-cols-2 gap-1.5 bg-slate-900 p-1.5 rounded-2xl border border-slate-800">
+    <div className="space-y-5">
+      {/* SUB-TAB KIRIM / TERIMA */}
+      <div className="grid grid-cols-2 gap-1 bg-white dark:bg-carbon-900 p-1.5 rounded-xl border border-chalk-300 dark:border-carbon-700">
         <button
           type="button"
+          aria-pressed={subTab === 'generate'}
           onClick={async () => {
             await stopLiveCamera();
             setSubTab('generate');
           }}
-          className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
+          className={`min-h-[42px] px-3 rounded-lg text-xs font-bold transition-colors ${
             subTab === 'generate'
-              ? 'bg-emerald-500 text-slate-950 shadow'
-              : 'text-slate-300 hover:text-white'
+              ? primaryBtn
+              : 'text-ink-500 dark:text-zinc-400 hover:text-ink-900 dark:hover:text-zinc-100'
           }`}
         >
           Buat QR Code (Kirim)
         </button>
         <button
           type="button"
+          aria-pressed={subTab === 'scan'}
           onClick={() => setSubTab('scan')}
-          className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
+          className={`min-h-[42px] px-3 rounded-lg text-xs font-bold transition-colors ${
             subTab === 'scan'
-              ? 'bg-sky-500 text-slate-950 shadow'
-              : 'text-slate-300 hover:text-white'
+              ? primaryBtn
+              : 'text-ink-500 dark:text-zinc-400 hover:text-ink-900 dark:hover:text-zinc-100'
           }`}
         >
           Scan / Galeri QR (Terima)
@@ -243,26 +249,25 @@ export default function QRSyncView({
       </div>
 
       {subTab === 'generate' ? (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <section className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-4 sm:p-5 space-y-4">
           <div className="flex items-start gap-3">
             <div
-              className={`p-2.5 rounded-xl border ${
+              aria-hidden="true"
+              className={`p-2.5 rounded-xl border shrink-0 ${
                 isCoach
-                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                  : 'bg-sky-500/15 border-sky-500/30 text-sky-300'
+                  ? 'bg-amber-100 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/30 text-amber-800 dark:text-amber-300'
+                  : 'bg-sky-100 dark:bg-sky-500/15 border-sky-300 dark:border-sky-500/30 text-sky-800 dark:text-sky-300'
               }`}
             >
               {isCoach ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">
-                {isCoach
-                  ? 'Skenario A: Kirim QR dari PT ke Client (Read-Only)'
-                  : 'Skenario B: Kirim QR Mandiri dari Client ke PT'}
+              <h2 className="font-display text-xl font-bold uppercase tracking-wide text-ink-900 dark:text-white leading-tight">
+                {isCoach ? 'Kirim QR PT ke Client (Read-Only)' : 'Kirim QR Mandiri ke PT'}
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+              <p className="text-xs text-ink-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
                 {isCoach
-                  ? 'QR otomatis diberi penanda Read-Only. Saat Client memindai, riwayat & grafik tampil di HP Client tanpa bisa diubah atau dihapus.'
+                  ? 'QR otomatis diberi penanda Read-Only. Saat Client memindai, riwayat dan grafik tampil di HP Client tanpa bisa diubah atau dihapus.'
                   : 'Saat Anda latihan mandiri, kirim QR ini ke Coach/PT agar rekap profil Anda di HP PT ter-update dengan Akses Penuh.'}
               </p>
             </div>
@@ -270,40 +275,40 @@ export default function QRSyncView({
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-semibold text-slate-300">
-                Pilih Sesi Latihan ({selectedIds.length} dipilih — maks ~5 per QR)
-              </label>
+              <span className="text-xs font-semibold text-ink-700 dark:text-zinc-300">
+                Pilih Sesi Latihan ({selectedIds.length} dipilih, maks 5 per QR)
+              </span>
               <button
                 type="button"
                 onClick={() => setSelectedIds(sortedSessions.slice(0, 3).map((s) => s.id))}
-                className="text-xs font-semibold text-emerald-400 hover:text-emerald-300"
+                className={`text-xs font-bold hover:underline ${accentText}`}
               >
                 Pilih 3 Terbaru
               </button>
             </div>
 
             {sortedSessions.length === 0 ? (
-              <p className="text-xs text-slate-500 py-5 text-center bg-slate-950 rounded-xl border border-slate-800">
-                Belum ada catatan sesi pada profil <b>{activeProfile?.name}</b>.
+              <p className="text-xs text-ink-500 dark:text-zinc-400 py-6 text-center bg-chalk-50 dark:bg-carbon-950 rounded-xl border border-chalk-200 dark:border-carbon-800">
+                Belum ada catatan sesi pada profil <b>{activeProfile?.name}</b>. Catat sesi di tab Latihan terlebih dahulu.
               </p>
             ) : (
-              <div className="max-h-52 overflow-y-auto divide-y divide-slate-800/80 bg-slate-950 border border-slate-800 rounded-xl">
+              <div className="max-h-52 overflow-y-auto divide-y divide-chalk-200 dark:divide-carbon-800 bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-xl">
                 {sortedSessions.map((s) => (
                   <label
                     key={s.id}
-                    className="flex items-center gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-slate-900/60"
+                    className="flex items-center gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-chalk-100 dark:hover:bg-carbon-900"
                   >
                     <input
                       type="checkbox"
                       checked={selectedIds.includes(s.id)}
                       onChange={() => toggleSessionCheck(s.id)}
-                      className="w-4 h-4 accent-emerald-500 rounded"
+                      className="w-4 h-4 accent-emerald-600 rounded"
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-slate-100">
-                        {s.date} • {s.attendance.toUpperCase()} ({s.totalCalories || 0} kkal)
+                      <div className="text-xs font-bold text-ink-900 dark:text-zinc-100 tabular-nums">
+                        {s.date} ({s.attendance.toUpperCase()}, {s.totalCalories || 0} kkal)
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate">
+                      <div className="text-[11px] text-ink-500 dark:text-zinc-400 truncate">
                         {(s.weights || []).length} gerakan beban, {(s.cardios || []).length} kardio
                       </div>
                     </div>
@@ -317,64 +322,62 @@ export default function QRSyncView({
             type="button"
             onClick={() => triggerGenerateQR()}
             disabled={sortedSessions.length === 0}
-            className="w-full py-3 rounded-xl font-bold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 flex items-center justify-center gap-2 transition"
+            className={`w-full min-h-[48px] py-3 rounded-xl font-bold text-sm disabled:opacity-40 flex items-center justify-center gap-2 transition-colors ${primaryBtn}`}
           >
-            <QrCode className="w-4 h-4" />
-            Generate QR Code Lokal Sekarang
+            <QrCode className="w-4 h-4" aria-hidden="true" />
+            Buat QR Code Lokal
           </button>
 
           {qrGenerated && (
-            <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col items-center gap-3">
-              <canvas ref={qrCanvasRef} className="max-w-full h-auto rounded-xl shadow-lg" />
-              <p className="text-xs text-slate-400 text-center max-w-sm">
-                Arahkan kamera HP penerima ke layar ini, atau bagikan/simpan gambar QR untuk dikirim
-                lewat WhatsApp.
+            <div className="bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-xl p-4 flex flex-col items-center gap-3">
+              <canvas ref={qrCanvasRef} className="max-w-full h-auto rounded-lg shadow-md" />
+              <p className="text-xs text-ink-500 dark:text-zinc-400 text-center max-w-sm">
+                Arahkan kamera HP penerima ke layar ini, atau bagikan gambar QR lewat WhatsApp.
               </p>
               <button
                 type="button"
                 onClick={handleShareOrDownloadQR}
-                className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center gap-2 border border-slate-700"
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl font-bold text-xs bg-white dark:bg-carbon-850 hover:bg-chalk-100 dark:hover:bg-carbon-800 text-ink-900 dark:text-white flex items-center justify-center gap-2 border border-chalk-300 dark:border-carbon-700 transition-colors"
               >
-                <Share2 className="w-4 h-4 text-emerald-400" />
-                <Download className="w-4 h-4 text-sky-400" />
-                Bagikan ke WhatsApp / Simpan Gambar QR
+                <Share2 className={`w-4 h-4 ${accentText}`} aria-hidden="true" />
+                <Download className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                Bagikan / Simpan Gambar QR
               </button>
             </div>
           )}
-        </div>
+        </section>
       ) : (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <section className="bg-white dark:bg-carbon-900 border border-chalk-300 dark:border-carbon-700 rounded-2xl p-4 sm:p-5 space-y-4">
           <div>
-            <h2 className="text-base font-bold text-white">Scan atau Unggah Screenshot QR</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Mendukung akses kamera langsung maupun pilih gambar screenshot QR dari Galeri /
-              WhatsApp di iOS &amp; Android.
+            <h2 className="font-display text-xl font-bold uppercase tracking-wide text-ink-900 dark:text-white leading-tight">
+              Scan atau Unggah Screenshot QR
+            </h2>
+            <p className="text-xs text-ink-500 dark:text-zinc-400 mt-0.5">
+              Pindai langsung dengan kamera atau pilih gambar QR dari Galeri / WhatsApp.
             </p>
           </div>
 
-          {/* TOMBOL DUA METODE SCAN: KAMERA LANGSUNG & GALERI HP */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {!cameraActive ? (
               <button
                 type="button"
                 onClick={startLiveCamera}
-                className="py-3 px-4 rounded-xl font-bold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center gap-2"
+                className={`min-h-[46px] py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-colors ${primaryBtn}`}
               >
-                <Camera className="w-4 h-4" />
-                Scan Kamera HP Langsung
+                <Camera className="w-4 h-4" aria-hidden="true" />
+                Scan Kamera Langsung
               </button>
             ) : (
               <button
                 type="button"
                 onClick={stopLiveCamera}
-                className="py-3 px-4 rounded-xl font-bold text-xs bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 flex items-center justify-center gap-2"
+                className="min-h-[46px] py-3 px-4 rounded-xl font-bold text-xs bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/20 dark:hover:bg-rose-500/30 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-500/40 flex items-center justify-center gap-2"
               >
-                <VideoOff className="w-4 h-4" />
+                <VideoOff className="w-4 h-4" aria-hidden="true" />
                 Matikan Kamera
               </button>
             )}
 
-            {/* Input file TANPA atribut capture agar iOS Safari & Android membuka Galeri Foto / WhatsApp */}
             <input
               ref={galleryInputRef}
               type="file"
@@ -386,54 +389,54 @@ export default function QRSyncView({
               type="button"
               disabled={scanningFile}
               onClick={() => galleryInputRef.current?.click()}
-              className="py-3 px-4 rounded-xl font-bold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center gap-2"
+              className="min-h-[46px] py-3 px-4 rounded-xl font-bold text-xs bg-chalk-100 hover:bg-chalk-200 dark:bg-carbon-800 dark:hover:bg-carbon-700 text-ink-900 dark:text-zinc-100 border border-chalk-300 dark:border-carbon-700 flex items-center justify-center gap-2 transition-colors"
             >
-              <ImageIcon className="w-4 h-4" />
-              {scanningFile ? 'Membaca Gambar QR...' : 'Unggah Screenshot QR Galeri'}
+              <ImageIcon className="w-4 h-4" aria-hidden="true" />
+              {scanningFile ? 'Membaca Gambar QR...' : 'Unggah QR dari Galeri'}
             </button>
           </div>
 
-          {/* VIEWPORT KAMERA HTML5-QRCODE */}
           {cameraActive && (
-            <div className="bg-slate-950 border border-slate-800 rounded-2xl p-3">
+            <div className="bg-chalk-50 dark:bg-carbon-950 border border-chalk-300 dark:border-carbon-700 rounded-xl p-3">
               <div id="fitsync-qr-reader" className="w-full max-w-sm mx-auto aspect-square bg-black" />
-              <p className="text-center text-[11px] text-slate-400 mt-2">
+              <p className="text-center text-xs text-ink-500 dark:text-zinc-400 mt-2">
                 Posisikan kotak QR FitSync di tengah bingkai kamera.
               </p>
             </div>
           )}
 
-          {/* HASIL SINKRONISASI */}
           {syncResult && (
-            <div className="bg-emerald-500/10 border border-emerald-500/35 rounded-xl p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
-                <CheckCircle2 className="w-4 h-4" />
-                Sinkronisasi Offline Berhasil!
+            <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/35 rounded-xl p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-400 font-bold text-sm">
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                Sinkronisasi Offline Berhasil
               </div>
-              <div className="text-xs text-slate-200 space-y-1">
+              <div className="text-xs text-ink-700 dark:text-zinc-200 space-y-1">
                 <div>
-                  Profil Tujuan: <b className="text-white">{syncResult.targetProfile.name}</b>
+                  Profil Tujuan: <b className="text-ink-900 dark:text-white">{syncResult.targetProfile.name}</b>
                 </div>
                 <div>
                   Data Sesi: <b>{syncResult.total} sesi</b> ({syncResult.added} baru,{' '}
                   {syncResult.updated} diperbarui)
                 </div>
-                <div>
-                  Mode Hak Akses:{' '}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span>Mode Hak Akses:</span>
                   {syncResult.enforceReadOnly ? (
-                    <span className="text-amber-300 font-bold">
-                      🔒 Read-Only (Kiriman PT — Hanya Lihat Riwayat &amp; Grafik)
+                    <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300 font-bold">
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                      Read-Only (Kiriman PT, hanya lihat riwayat dan grafik)
                     </span>
                   ) : (
-                    <span className="text-emerald-300 font-bold">
-                      🔓 Akses Penuh (Dapat Diedit &amp; Direkap PT)
+                    <span className="inline-flex items-center gap-1 text-emerald-800 dark:text-emerald-300 font-bold">
+                      <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                      Akses Penuh (Dapat diedit dan direkap PT)
                     </span>
                   )}
                 </div>
               </div>
             </div>
           )}
-        </div>
+        </section>
       )}
     </div>
   );

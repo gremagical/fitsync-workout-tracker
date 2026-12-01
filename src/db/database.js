@@ -131,6 +131,7 @@ export async function upsertProfile(profileData) {
     heightCm: Math.max(50, Math.min(260, Number(profileData.heightCm) || 170)),
     weightKg: Math.max(20, Math.min(350, Number(profileData.weightKg) || 65)),
     age: Math.max(8, Math.min(100, Number(profileData.age) || 25)),
+    ...(profileData.avatarDataUrl !== undefined ? { avatarDataUrl: profileData.avatarDataUrl } : {}),
     updatedAt: new Date().toISOString()
   };
 
